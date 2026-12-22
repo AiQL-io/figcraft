@@ -197,6 +197,10 @@ impl BoardTheme {
 /// yellow, green, blue, violet.
 const SECTION_BOARD_COLOR: [Option<usize>; 8] = [None, None, Some(2), Some(1), Some(0), Some(6), Some(5), Some(4)];
 
+/// The paler tints the templates' sections have, and the preset each takes its themed colour from.
+const TEMPLATE_TINTS: [(Color, usize); 3] =
+    [(Color::from_rgb8_const(0xEA, 0xF6, 0xE1), 5), (Color::from_rgb8_const(0xFC, 0xE8, 0xEF), 2), (Color::from_rgb8_const(0xE6, 0xF0, 0xFC), 6)];
+
 /// What a variable holds: a colour, a corner radius or a font.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Slot {
@@ -219,6 +223,8 @@ enum Slot {
     On(usize),
     Soft(usize),
     Section(usize),
+    /// Template tint `i`.
+    Tint(usize),
     NoteCorner,
     TableCorner,
     CardCorner,
@@ -244,7 +250,7 @@ impl Slot {
         ];
         let rest = [Self::NoteCorner, Self::TableCorner, Self::CardCorner, Self::SectionCorner, Self::Heading, Self::Body];
         let each = (0..BOARD_COLORS.len()).flat_map(|i| [Self::Note(i), Self::Shade(i), Self::On(i), Self::Soft(i)]);
-        one.into_iter().chain(each).chain((1..SECTION_COLORS.len()).map(Self::Section)).chain(rest)
+        one.into_iter().chain(each).chain((1..SECTION_COLORS.len()).map(Self::Section)).chain((0..TEMPLATE_TINTS.len()).map(Self::Tint)).chain(rest)
     }
 
     /// The variable's name; its id is this under the collection's.
@@ -267,6 +273,7 @@ impl Slot {
             Self::On(i) => named("text on color", i),
             Self::Soft(i) => named("weak text on color", i),
             Self::Section(i) => named("section", i),
+            Self::Tint(i) => named("template section", i),
             Self::NoteCorner => "corner/sticky".into(),
             Self::TableCorner => "corner/table".into(),
             Self::CardCorner => "corner/card".into(),
@@ -297,6 +304,7 @@ impl Slot {
             Self::Note(i) => tint(i),
             Self::Shade(i) => line_shade(tint(i)),
             Self::Section(i) => SECTION_COLORS.get(i).map_or(Color::WHITE, |c| c.0),
+            Self::Tint(i) => TEMPLATE_TINTS.get(i).map_or(Color::WHITE, |c| c.0),
             Self::NoteCorner | Self::SectionCorner => return VariableValue::Number(2.0),
             Self::TableCorner => return VariableValue::Number(4.0),
             Self::CardCorner => return VariableValue::Number(8.0),
@@ -320,6 +328,7 @@ impl Slot {
             Self::On(i) => t.ink(i),
             Self::Soft(i) => until(t.ink(i).lerp(t.color(i), 0.25), t.ink(i), |c| c.contrast(t.color(i)) >= TEXT_CONTRAST),
             Self::Section(i) => t.section(i),
+            Self::Tint(i) => t.section(TEMPLATE_TINTS.get(i).map_or(0, |c| c.1)),
             Self::NoteCorner => return VariableValue::Number(note),
             Self::TableCorner | Self::CardCorner | Self::SectionCorner => return VariableValue::Number(card),
             Self::Heading => return VariableValue::String(t.heading_font.into()),
@@ -582,7 +591,11 @@ fn fill_slot(place: Place, c: Rgba) -> Option<Slot> {
         Place::Table if is(TABLE_GRID) => Some(Slot::Edge),
         Place::Table => board_color_at(c, false).map(Slot::Note),
         Place::Card if is(Color::WHITE) => Some(Slot::Card),
-        Place::Section => SECTION_COLORS.iter().position(|(b, _)| is(*b)).map(|i| if i == 0 { Slot::Surface } else { Slot::Section(i) }),
+        Place::Section => SECTION_COLORS
+            .iter()
+            .position(|(b, _)| is(*b))
+            .map(|i| if i == 0 { Slot::Surface } else { Slot::Section(i) })
+            .or_else(|| TEMPLATE_TINTS.iter().position(|(b, _)| is(*b)).map(Slot::Tint)),
         _ => None,
     }
 }

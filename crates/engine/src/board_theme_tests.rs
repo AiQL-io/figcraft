@@ -134,6 +134,23 @@ fn nothing_dark_is_left_on_a_dark_page() {
 }
 
 #[test]
+fn every_template_takes_the_theme_and_gives_it_back() {
+    let sections = |s: &Session| -> Vec<Color> {
+        let all = s.doc().unwrap().nodes().filter(|n| matches!(n.kind, NodeKind::Section { .. }));
+        all.filter_map(|n| n.fills.first()?.solid_color()).collect()
+    };
+    for t in crate::board_templates::TEMPLATES {
+        let mut s = board();
+        s.execute("board.template", &json!({"name": t.id, "x": 0, "y": 0})).unwrap();
+        let before = sections(&s);
+        choose(&mut s, "nocturne");
+        assert!(sections(&s).iter().all(|c| c.luminance() < 0.2), "{}: a light section on a dark page", t.id);
+        choose(&mut s, "none");
+        assert_eq!(sections(&s), before, "{}", t.id);
+    }
+}
+
+#[test]
 fn what_is_made_later_takes_the_theme_and_edits_keep_it() {
     let mut s = board();
     choose(&mut s, "slate");
