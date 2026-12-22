@@ -741,10 +741,11 @@ fn bind_font(doc: &mut Document, id: NodeId, fresh: bool) {
     let own = |f: &str| f == figcraft_doc::DEFAULT_FONT;
     let default = own(&t.style.font_family) && t.runs.iter().all(|r| own(&r.style.font_family));
     let join = now.is_none() && fresh && default;
-    if (ours && now != Some(&slot.id())) || join {
-        if let Some(n) = doc.node_mut(id) {
-            n.bound.insert("fontFamily".into(), slot.id());
-        }
+    let moves = ours && now != Some(&slot.id());
+    if (moves || join)
+        && let Some(n) = doc.node_mut(id)
+    {
+        n.bound.insert("fontFamily".into(), slot.id());
     }
 }
 
