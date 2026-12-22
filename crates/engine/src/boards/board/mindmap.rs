@@ -56,7 +56,7 @@ const MIND_MAX_TEXT: usize = 500;
 /// How far from the page's middle a first node may be put.
 const MIND_MAX_COORD: f64 = 1.0e9;
 /// Branches' look.
-const BRANCH: Color = Color::from_rgb8_const(0x75, 0x75, 0x75);
+pub(crate) const BRANCH: Color = Color::from_rgb8_const(0x75, 0x75, 0x75);
 const BRANCH_WEIGHT: f64 = 4.0;
 
 /// A node's frame and its text, `text` at `size`: the frame hugs the text with no padding, and the

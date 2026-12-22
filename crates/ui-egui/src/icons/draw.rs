@@ -1017,6 +1017,14 @@ fn draw(p: &P, icon: Icon) {
             p.line(9.5, 7.5, 12.5, 7.5);
             p.line(3.5, 11.0, 12.5, 11.0);
         }
+        Palette => {
+            // A round palette, open at the lower right for the thumb, with its paints.
+            p.arc(8.0, 8.0, 6.5, FRAC_PI_2, TAU + FRAC_PI_4 * 0.2);
+            p.path(&[(8.0, 14.5), (9.6, 13.6), (9.2, 11.6), (10.4, 10.3), (12.8, 10.2), (14.2, 9.3)], false);
+            for (x, y) in [(4.6, 8.8), (5.8, 5.2), (9.4, 4.3), (11.9, 6.8)] {
+                p.dot(x, y, 1.0);
+            }
+        }
         Table => {
             p.rect(1.5, 2.5, 14.5, 13.5, 1.0);
             p.line(1.5, 6.5, 14.5, 6.5);

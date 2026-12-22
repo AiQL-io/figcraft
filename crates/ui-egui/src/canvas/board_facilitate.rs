@@ -113,6 +113,9 @@ fn people_and_share(app: &mut FigApp, ui: &mut Ui) {
             app.run("view.design", json!({}));
         }
     }
+    if !crate::right::can_share(app) {
+        return;
+    }
     ui.add_space(4.0);
     let (share, _) = ui.allocate_exact_size(vec2(crate::right::share_width(ui), CELL), egui::Sense::hover());
     crate::right::share_button(app, ui, share);

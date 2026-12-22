@@ -23,7 +23,7 @@ pub const SECTION_COLORS: [(Color, Color); 8] = [
 ];
 
 /// The border new sections get ([`Node::new_section`]) and its dark tone.
-pub(crate) const SECTION_BORDER: (Color, Color) = (rgb(0xE6, 0xE6, 0xE6), rgb(0x44, 0x44, 0x44));
+pub const SECTION_BORDER: (Color, Color) = (rgb(0xE6, 0xE6, 0xE6), rgb(0x44, 0x44, 0x44));
 
 /// The dark tone of section colour `c` (a preset's, or the default border's), at `c`'s alpha;
 /// `None` for any other colour, which a dark interface draws as it is.

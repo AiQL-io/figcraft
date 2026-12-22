@@ -9,6 +9,7 @@ use crate::i18n::{tr, tr_noop};
 use crate::icons::{self, Icon};
 use crate::theme::{Tokens, regular, semibold};
 pub(crate) mod board_picker;
+pub(crate) mod board_themes;
 pub mod colorpicker;
 pub mod field_math;
 pub mod field_wheel;

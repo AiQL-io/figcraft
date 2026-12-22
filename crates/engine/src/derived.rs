@@ -44,6 +44,9 @@ pub fn normalize(doc: &mut Document, before: &Document) {
     // Layers that only moved join from step 3 on: what sits around them may follow, they don't.
     let moved = if restyled { BTreeSet::new() } else { only_moved_layers(doc, before, &touched) };
     touched.retain(|id| !moved.contains(id));
+    // A themed board's new layers join its theme, hand-coloured ones leave it.
+    crate::board_theme::settle(doc, before, &touched);
+    touched.extend(doc.take_dirty());
     // 0. Variable bindings and style links feed node values.
     let scope = binding_scope(doc, before, &touched);
     if restyled {

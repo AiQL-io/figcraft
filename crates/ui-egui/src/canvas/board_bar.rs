@@ -41,15 +41,17 @@ pub(crate) struct Choice {
 }
 
 /// The choices a board tool's flyout offers.
-pub(crate) fn choices(options: Options, board: &BoardTool, current: ToolId) -> Vec<Choice> {
+pub(crate) fn choices(options: Options, board: &BoardTool, current: ToolId, swatches: &[figcraft_color::Color; 8]) -> Vec<Choice> {
     match options {
         Options::Colors => BOARD_COLORS
             .iter()
-            .map(|(n, c)| Choice {
-                label: color_label(n),
+            .zip(swatches)
+            .enumerate()
+            .map(|(i, ((n, c), shown))| Choice {
+                label: swatch_label(i, n, *c == *shown),
                 params: json!({"color": n}),
                 on: board.sticky == *c,
-                mark: Mark::Color(*c),
+                mark: Mark::Color(*shown),
                 tool: None,
                 run: None,
             })
@@ -130,6 +132,21 @@ pub(crate) fn color_label(name: &str) -> &'static str {
         "green" => tr_noop("Green"),
         _ => tr_noop("Gray"),
     }
+}
+
+/// The name of board colour `i`: its own, or on a themed board (not `plain`) its number.
+pub(crate) fn swatch_label(i: usize, name: &str, plain: bool) -> &'static str {
+    const NUMBERED: [&str; 8] = [
+        tr_noop("Theme color 1"),
+        tr_noop("Theme color 2"),
+        tr_noop("Theme color 3"),
+        tr_noop("Theme color 4"),
+        tr_noop("Theme color 5"),
+        tr_noop("Theme color 6"),
+        tr_noop("Theme color 7"),
+        tr_noop("Theme color 8"),
+    ];
+    if plain { color_label(name) } else { NUMBERED.get(i).copied().unwrap_or_default() }
 }
 
 /// Paint `mark` in `r`: a colour chip, a shape's outline in `ink`, a stamp badge or a sticker.
@@ -454,10 +471,12 @@ pub(crate) fn bar(ui: &mut Ui, size: egui::Vec2, t: &Tokens) -> Rect {
 /// The board colours from `x` (`board.setColor`), and for connectors `lines` any colour in the
 /// colour picker; where the next part starts.
 fn color_part(app: &mut FigApp, ui: &mut Ui, mut x: f32, cy: f32, t: &Tokens, lines: Option<&[NodeId]>) -> f32 {
-    for (i, (name, c)) in BOARD_COLORS.iter().enumerate() {
+    let swatches = figcraft_engine::board_theme::swatches(&app.session);
+    for (i, ((name, plain), c)) in BOARD_COLORS.iter().zip(&swatches).enumerate() {
         let r = Rect::from_center_size(pos2(x + SWATCH / 2.0, cy), vec2(SWATCH, SWATCH));
-        let resp = ui.interact(r, ui.scope_id().with(("bb_color", i)), Sense::click()).on_hover_text(tr(color_label(name)));
-        a11y::button(&resp, tr(color_label(name)));
+        let label = tr(swatch_label(i, name, plain == c));
+        let resp = ui.interact(r, ui.scope_id().with(("bb_color", i)), Sense::click()).on_hover_text(label);
+        a11y::button(&resp, label);
         if resp.hovered() {
             ui.painter().rect_filled(r.expand(2.0), CornerRadius::same(6), t.hover);
         }

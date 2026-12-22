@@ -288,17 +288,17 @@ pub(crate) fn bar_width(app: &FigApp) -> f32 {
 }
 
 /// The main toolbar pill's width: the tool groups with their flyout carets, Actions and the mode
-/// switcher (boards: the templates and the Design panel's buttons instead).
+/// switcher (boards: the templates, the themes and the Design panel's buttons instead).
 fn main_width(groups: &[Group], board: bool) -> f32 {
     let tools: f32 = groups.iter().map(|g| TOOL_CELL + if g.has_flyout() { FLYOUT_GAP + FLYOUT_W } else { 0.0 }).sum();
-    // The end, and the gaps that aren't a group's own: after Actions (and between a board's two
+    // The end, and the gaps that aren't a group's own: after Actions (and between a board's three
     // buttons, which the end counts as one item).
-    let (end, gaps) = if board { (2.0 * TOOL_CELL, 2.0) } else { (5.0 * TOOL_CELL, 1.0) };
+    let (end, gaps) = if board { (3.0 * TOOL_CELL, 3.0) } else { (5.0 * TOOL_CELL, 1.0) };
     PAD * 2.0 + tools + (groups.len() as f32 + gaps) * GAP + TOOL_CELL + end
 }
 
 /// The main toolbar pill: the tool groups with their flyouts, Actions, then the
-/// Draw · Design · Prototype · Animation · Inspect mode switcher (on a board, its two buttons).
+/// Draw · Design · Prototype · Animation · Inspect mode switcher (on a board, its three buttons).
 fn main_toolbar(app: &mut FigApp, ui: &mut Ui, canvas: Rect, t: &Tokens, groups: &'static [Group], board: bool) {
     let width = main_width(groups, board);
     let rect = pill(ui, &mut app.ui.nav, canvas, width, t);
@@ -318,6 +318,9 @@ fn main_toolbar(app: &mut FigApp, ui: &mut Ui, canvas: Rect, t: &Tokens, groups:
         // Boards have no prototypes or Dev Mode; the Design panel is hidden until asked for.
         let templates = row.place(Rect::from_min_size(pos2(x, cy - TOOL_CELL / 2.0), vec2(TOOL_CELL, TOOL_CELL)));
         crate::board_picker::button(app, ui, pos2(templates.min.x, cy), rect.min.y, t);
+        x += TOOL_CELL + GAP;
+        let themes = row.place(Rect::from_min_size(pos2(x, cy - TOOL_CELL / 2.0), vec2(TOOL_CELL, TOOL_CELL)));
+        crate::board_themes::button(app, ui, pos2(themes.min.x, cy), rect.min.y, t);
         x += TOOL_CELL + GAP;
         let r = row.place(Rect::from_center_size(pos2(x + TOOL_CELL / 2.0, cy), vec2(TOOL_CELL, TOOL_CELL)));
         let tip = crate::shortcuts::tip(tr("Design panel"), "view.design");
@@ -930,7 +933,8 @@ fn done_button(ui: &mut Ui, t: &Tokens, at: egui::Pos2, row: Row, tip: &str) -> 
 fn options_flyout(app: &mut FigApp, ui: &mut Ui, g: &Group, anchor: Rect, bottom: f32) {
     let t = Tokens::get(ui.ctx());
     let Some(&(tool, _)) = g.tools.first() else { return };
-    let mut items = crate::board_bar::choices(g.options, &app.session.tool.board, app.session.tool.tool);
+    let mut items =
+        crate::board_bar::choices(g.options, &app.session.tool.board, app.session.tool.tool, &figcraft_engine::board_theme::swatches(&app.session));
     let (cell, pad) = (32.0, 8.0);
     let cols = items.len().clamp(1, 8);
     // The search filters the built-in stickers as well.
@@ -1108,7 +1112,7 @@ mod tests {
                 x += TOOL_CELL + if g.has_flyout() { FLYOUT_GAP + FLYOUT_W } else { 0.0 } + GAP;
             }
             x += TOOL_CELL + GAP; // Actions
-            let end = if board { 2.0 * TOOL_CELL + GAP } else { 5.0 * TOOL_CELL };
+            let end = if board { 3.0 * TOOL_CELL + 2.0 * GAP } else { 5.0 * TOOL_CELL };
             assert!((x + end - (pill.max.x - PAD)).abs() < 0.01, "board {board}: {} vs {}", x + end, pill.max.x - PAD);
         }
     }

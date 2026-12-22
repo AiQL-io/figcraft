@@ -140,6 +140,12 @@ impl FigApp {
     }
 }
 
+/// Whether this app can share a file: a page whose site named no server for it (`pref.publishServer`
+/// empty) can't, and shows no Share button. The desktop app can always host a file itself.
+pub(crate) fn can_share(app: &FigApp) -> bool {
+    !cfg!(target_arch = "wasm32") || !app.session.prefs.publish_server.trim().is_empty()
+}
+
 /// The Share button's width: as wide as its label needs (longer in some languages).
 pub(crate) fn share_width(ui: &Ui) -> f32 {
     let label = ui.painter().layout_no_wrap(tr("Share").to_string(), semibold(11.5), Color32::WHITE);
@@ -178,9 +184,11 @@ pub fn right_panel(app: &mut FigApp, ui: &mut Ui) {
     // Top bar: people (you and the others in a live session), present, share.
     let (top, _) = ui.allocate_exact_size(vec2(w, 48.0), Sense::hover());
     // As wide as its label needs (longer in some languages).
-    let sw = share_width(ui);
+    let sw = if can_share(app) { share_width(ui) } else { 0.0 };
     let share = Rect::from_min_size(pos2(top.max.x - 14.0 - sw, top.center().y - 16.0), vec2(sw, 32.0));
-    share_button(app, ui, share);
+    if can_share(app) {
+        share_button(app, ui, share);
+    }
     // Play presents; its chevron opens the play menu (present, or preview in a pane).
     let play = Rect::from_min_size(pos2(share.min.x - 50.0, top.center().y - 14.0), vec2(42.0, 28.0));
     let (tri_r, chev_r) =
