@@ -150,6 +150,9 @@ struct Format {
     unit: (f64, &'static str),
 }
 
+/// Where a row goes across, where a value goes up, and the height of nothing.
+type Places<'a> = (&'a dyn Fn(usize) -> f64, &'a dyn Fn(f64) -> f64, f64);
+
 impl Format {
     /// For the numbers of `c`, the biggest being `most`.
     fn of(c: &Chart, most: f64) -> Self {
@@ -513,7 +516,7 @@ impl Draw<'_> {
         (last(true), last(false))
     }
 
-    fn curves(&mut self, c: &Chart, (x, y, zero): (&dyn Fn(usize) -> f64, &dyn Fn(f64) -> f64, f64), labels: Option<&Format>, stacked: bool) {
+    fn curves(&mut self, c: &Chart, (x, y, zero): Places<'_>, labels: Option<&Format>, stacked: bool) {
         let (s, bold) = (self.s, self.value());
         let mut base = vec![0.0; c.rows()];
         for k in 0..c.series() {
