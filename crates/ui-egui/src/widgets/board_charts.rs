@@ -80,12 +80,31 @@ impl Offer {
     }
 
     fn place(self, app: &mut FigApp) {
-        match self {
+        let made = match self {
             Offer::Chart(k) => app.run("board.chart", json!({"kind": k.id(), "edit": true})),
             Offer::Diagram(k) => app.run("board.diagram", json!({"kind": k, "edit": true})),
             Offer::Map(k) => app.run("board.map", json!({"show": k.id(), "edit": true})),
         };
+        if let Some(id) = made.and_then(|m| figcraft_engine::params::id_of(&m["id"])) {
+            show(app, id);
+        }
     }
+}
+
+/// Moves the view to layer `id` when it isn't wholly in it: the free place it went to may be past
+/// the edge. It is shown smaller only when it is larger than the view.
+fn show(app: &mut FigApp, id: NodeId) {
+    let Some(b) = app.session.doc().ok().and_then(|d| d.world_bounds(id)) else { return };
+    let r = Rect::from_two_pos(app.to_screen(b.x0, b.y0), app.to_screen(b.x1, b.y1));
+    // Clear of the bar above it and the toolbar below.
+    let mut view = app.canvas.rect.shrink2(vec2(16.0, 0.0));
+    (view.min.y, view.max.y) = (view.min.y + 72.0, view.max.y - 80.0);
+    if view.contains_rect(r) {
+        return;
+    }
+    let zoom = app.session.ds().map_or(1.0, |ds| ds.view.zoom);
+    let fit = f64::from((view.width() / r.width()).min(view.height() / r.height()).min(1.0));
+    app.run("view.set", json!({"cx": b.center().x, "cy": b.center().y, "zoom": zoom * fit}));
 }
 
 /// The picture of what is offered: its example, as it is placed.

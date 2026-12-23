@@ -314,12 +314,12 @@ fn listed(cmd: &str, list: &Value, m: &BoardMap) -> Result<Vec<MapPlace>> {
 }
 
 /// The area that shows every place, not nearer than a small country.
-fn fitted(m: &BoardMap) -> MapArea {
+fn fitted(m: &BoardMap, shape: Shape) -> MapArea {
     let around = |p: &MapPlace| {
         let whole = Some(&p.country).filter(|c| !c.is_empty()).and_then(|c| world::extent(world::country(c)?));
         whole.unwrap_or(MapArea { west: p.lon, south: p.lat, east: p.lon, north: p.lat })
     };
-    let Some(a) = m.places.iter().map(around).reduce(world::joined) else { return MapArea::default() };
+    let Some(a) = m.places.iter().map(around).reduce(world::joined) else { return shaped(MapArea::default(), shape) };
     let a = world::grown(a, 0.12);
     let room = |lo: f64, hi: f64, least: f64| {
         let more = ((least - (hi - lo)) / 2.0).max(0.0);
@@ -327,26 +327,33 @@ fn fitted(m: &BoardMap) -> MapArea {
     };
     let ((west, east), (south, north)) = (room(a.west, a.east, 10.0), room(a.south, a.north, 6.0));
     let a = MapArea { west, south, east, north };
-    if east - west > 200.0 { MapArea::default() } else { shaped(a) }
+    shaped(if east - west > 200.0 { MapArea::default() } else { a }, shape)
 }
 
-/// `a`, wider or taller, so it makes a card of a usual shape inside the earth.
-fn shaped(a: MapArea) -> MapArea {
+/// How tall a map may be for its width: a new one within what looks usual, one there is as it is.
+type Shape = (f64, f64);
+const USUAL: Shape = (0.5, 0.72);
+
+/// `a`, wider or taller, so it makes a card of that shape inside the earth.
+fn shaped(a: MapArea, (low, high): Shape) -> MapArea {
     let mut a = MapArea { west: a.west.max(-180.0), south: a.south.max(-60.0), east: a.east.min(180.0), north: a.north.min(82.0) };
-    let tall = a.height() / MAP_UNITS;
-    if tall > 0.72 {
-        let more = (a.east - a.west) * (tall / 0.72 - 1.0) / 2.0;
-        (a.west, a.east) = ((a.west - more).max(-180.0), (a.east + more).min(180.0));
-    } else if tall < 0.5 {
-        let more = (a.north - a.south) * (0.5 / tall.max(0.01) - 1.0) / 2.0;
-        (a.south, a.north) = ((a.south - more).max(-60.0), (a.north + more).min(82.0));
+    // A degree further north is taller than one here, so not at once.
+    for _ in 0..6 {
+        let tall = a.height() / MAP_UNITS;
+        if tall > high {
+            let more = (a.east - a.west) * (tall / high - 1.0) / 2.0;
+            (a.west, a.east) = ((a.west - more).max(-180.0), (a.east + more).min(180.0));
+        } else if tall < low {
+            let more = (a.north - a.south) * (low / tall.max(0.01) - 1.0) / 2.0;
+            (a.south, a.north) = ((a.south - more).max(-60.0), (a.north + more).min(82.0));
+        }
     }
     a
 }
 
-fn area(cmd: &str, v: &Value) -> Result<MapArea> {
+fn area(cmd: &str, v: &Value, shape: Shape) -> Result<MapArea> {
     if let Some(name) = v.as_str() {
-        return world::area(name).map(shaped_part).ok_or_else(|| bad(cmd, format!("no area is called `{name}`")));
+        return world::area(name).map(|a| shaped(a, shape)).ok_or_else(|| bad(cmd, format!("no area is called `{name}`")));
     }
     let side = |k: &str| num(v, k).ok_or_else(|| bad(cmd, "`area` is a name or {west, south, east, north}"));
     MapArea { west: side("west")?, south: side("south")?, east: side("east")?, north: side("north")? }
@@ -354,13 +361,8 @@ fn area(cmd: &str, v: &Value) -> Result<MapArea> {
         .ok_or_else(|| bad(cmd, "`area` is no piece of the map (degrees, west before east, south before north, 85 at most)"))
 }
 
-/// A named area as it is, but for countries that are too long or too tall for a card.
-fn shaped_part(a: MapArea) -> MapArea {
-    if a == MapArea::default() { a } else { shaped(a) }
-}
-
 /// The fields of `p` put into `m`: the shapes to draw from now on, when they are others.
-fn change(cmd: &str, p: &Value, m: &mut BoardMap) -> Result<Option<Shapes>> {
+fn change(cmd: &str, p: &Value, m: &mut BoardMap, shape: Shape) -> Result<Option<Shapes>> {
     let was = m.clone();
     let given = |key: &str| get(p, key).filter(|v| !v.is_null());
     let cleared = |key: &str| get(p, key).is_some_and(Value::is_null);
@@ -387,7 +389,7 @@ fn change(cmd: &str, p: &Value, m: &mut BoardMap) -> Result<Option<Shapes>> {
         return Err(bad(cmd, format!("a map holds {} places", figcraft_doc::MAP_MAX_PLACES)));
     }
     if let Some(v) = given("area") {
-        (m.area, m.fixed) = (area(cmd, v)?, true);
+        (m.area, m.fixed) = (area(cmd, v, shape)?, true);
     } else if cleared("area") {
         m.fixed = false;
     }
@@ -408,7 +410,7 @@ fn change(cmd: &str, p: &Value, m: &mut BoardMap) -> Result<Option<Shapes>> {
     }
     if !m.streets {
         if !m.fixed {
-            m.area = fitted(m);
+            m.area = fitted(m, shape);
         }
         m.names = world::names(m.area);
         m.credit = CREDIT.into();
@@ -441,7 +443,7 @@ fn map_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     let p = &p;
-    let shapes = change(cmd, p, &mut m)?.unwrap_or_default();
+    let shapes = change(cmd, p, &mut m, USUAL)?.unwrap_or_default();
     let given = |key: &str| match get(p, key) {
         None | Some(Value::Null) => Ok(None),
         Some(_) => {
@@ -485,16 +487,17 @@ fn edit_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "board.mapEdit";
     require(s, cmd)?;
     let (id, now) = target(cmd, s, p)?;
-    let mut next = now.clone();
-    let shapes = change(cmd, p, &mut next)?;
     let n = s.doc()?.get(id)?;
     let mut size = (n.width, n.height);
+    let mut next = now.clone();
+    // The card keeps its size, and the map takes its shape.
+    let k = draw::shape(&now, size.0, size.1);
+    let shapes = change(cmd, p, &mut next, (k, k))?;
     if next != now || shapes.is_some() {
-        // A new shape of the map is a new shape of its card, as wide as it was.
-        let own = |m: &BoardMap| draw::height(m, size.0);
-        let h = (size.1 * own(&next) / own(&now)).round().max(1.0);
-        if (own(&next) - own(&now)).abs() > 0.5 {
-            size.1 = h;
+        // Where the earth ends, or for an area given in degrees, the card follows.
+        let tall = next.area.height() / MAP_UNITS;
+        if next.area != now.area && (tall / k - 1.0).abs() > 0.02 {
+            size.1 = draw::height(&next, size.0).round().max(1.0);
         }
         let tall = next.area.height();
         let doc = s.doc_mut()?;

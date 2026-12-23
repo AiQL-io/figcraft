@@ -69,6 +69,14 @@ fn places_go_where_they_are_and_the_map_shows_them_all() {
     let m = of(&s, id);
     assert!(m.places.iter().all(|p| m.area.holds(p.lat, p.lon)));
     assert_eq!(crate::board_map::text_of(&m), "Berlin\nParis: 12\nDepot (41.9, 12.5)");
+    // The card keeps its size while its places change, so it never grows over its neighbours.
+    let size = |s: &Session| s.doc().unwrap().node(id).map(|n| (n.width, n.height)).unwrap();
+    let was = size(&s);
+    for text in ["Vienna\nZagreb", "Lisbon\nHelsinki\nAthens", "Oslo\nCairo"] {
+        s.execute("board.mapEdit", &json!({"id": id, "text": text})).unwrap();
+        let m = of(&s, id);
+        assert!(size(&s) == was && m.places.iter().all(|p| m.area.holds(p.lat, p.lon)), "{text}");
+    }
     // A place far away makes the map take it in; an area asked for stays, and says what it leaves out.
     s.execute("board.mapEdit", &json!({"id": id, "text": "Berlin\nTokyo"})).unwrap();
     assert!(of(&s, id).area.holds(35.7, 139.7));

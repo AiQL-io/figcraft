@@ -55,6 +55,8 @@ fn write(u: &mut Ui, text: &str) {
 #[test]
 fn the_picker_offers_every_kind_of_diagram_and_opens_its_text() {
     let mut u = board();
+    u.app.session.execute("node.create", &json!({"type": "rectangle", "x": -3000, "y": -3000, "width": 6000, "height": 6000})).unwrap();
+    u.frame(vec![]);
     let p = crate::toolbar::bar_rect(&u.app, &u.ctx);
     click(&mut u, pos2(p.max.x - 8.0 - 3.0 * (32.0 + 8.0) - 16.0, p.center().y));
     let shapes = flat(&u.frame_output(vec![]).shapes);
@@ -67,6 +69,10 @@ fn the_picker_offers_every_kind_of_diagram_and_opens_its_text() {
     click(&mut u, text_center(&shapes, "State diagram"));
     assert_eq!(u.app.ui.tool_flyout, None);
     assert!(diagram(&u).1.starts_with("stateDiagram"));
+    // What fills the view leaves only places out of it: the view goes there.
+    let b = u.app.session.doc().unwrap().world_bounds(diagram(&u).0).unwrap();
+    let canvas = u.app.canvas.rect;
+    assert!(canvas.contains(u.app.to_screen(b.x0, b.y0)) && canvas.contains(u.app.to_screen(b.x1, b.y1)));
     assert_eq!(u.app.ui.diagram_text.as_ref().map(|d| d.id), Some(diagram(&u).0), "its text is open");
 }
 

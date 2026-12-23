@@ -29,6 +29,11 @@ pub(super) fn height(m: &BoardMap, w: f64) -> f64 {
     map + if m.title.is_empty() { 0.0 } else { TITLE * scale(w, map) }
 }
 
+/// How tall the map is for its width on a card `w` × `h`.
+pub(super) fn shape(m: &BoardMap, w: f64, h: f64) -> f64 {
+    ((h - band(m, w, h)) / w.max(1.0)).clamp(0.05, 20.0)
+}
+
 /// Where the map's units are on a card `w` × `h`: the area covers what the title leaves.
 pub(super) fn frame(m: &BoardMap, w: f64, h: f64) -> Affine {
     let top = band(m, w, h);
