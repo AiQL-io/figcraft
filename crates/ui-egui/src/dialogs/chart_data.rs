@@ -278,13 +278,12 @@ fn kind_menu(ui: &mut Ui, now: &Chart, change: &mut Option<Value>) {
     });
 }
 
-/// Where the window opens: right of the chart, or left of it, wherever there is room; else in the
+/// Where a window `size` big opens for layer `id`: right of it, or left of it, wherever there is room; else in the
 /// canvas's top right corner.
-fn beside(app: &FigApp, d: &ChartData) -> egui::Pos2 {
+pub(crate) fn beside(app: &FigApp, id: NodeId, size: egui::Vec2) -> egui::Pos2 {
     let canvas = app.canvas.rect;
-    let size = vec2(WIDTH.0 + 40.0, 520.0);
     let corner = egui::pos2(canvas.max.x - size.x - 16.0, canvas.min.y + 56.0);
-    let Some(b) = app.session.doc().ok().and_then(|doc| doc.world_bounds(d.id)) else { return corner };
+    let Some(b) = app.session.doc().ok().and_then(|doc| doc.world_bounds(id)) else { return corner };
     let (min, max) = (app.to_screen(b.x0, b.y0), app.to_screen(b.x1, b.y1));
     let y = min.y.min(canvas.max.y - size.y - 90.0).max(canvas.min.y + 56.0);
     if max.x + 16.0 + size.x < canvas.max.x {
@@ -309,7 +308,11 @@ pub fn show(app: &mut FigApp, ctx: &Context) {
     let colors: [Color32; 8] = figcraft_engine::board_chart::colors(&app.session).map(crate::theme::c32);
     let (mut open, mut done, mut change, mut act, mut left) = (true, false, None, None, false);
     // Each chart's window opens beside it; moved, it stays where it was put.
-    let window = floating(tr("Chart data"), ctx).id(Id::unique(("chart_data", d.id))).open(&mut open).default_pos(beside(app, &d));
+    let window = floating(tr("Chart data"), ctx).id(Id::unique(("chart_data", d.id))).open(&mut open).default_pos(beside(
+        app,
+        d.id,
+        vec2(WIDTH.0 + 40.0, 520.0),
+    ));
     window.resizable([true, false]).default_width(WIDTH.0).min_width(WIDTH.1).show(ctx, |ui| {
         ui.horizontal(|ui| {
             kind_menu(ui, &now, &mut change);

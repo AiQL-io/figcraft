@@ -468,7 +468,7 @@ impl Session {
                 edit_text(self, label)
             }
             BoardItem::Table => crate::board_table::edit_cell(self, doc, leaf),
-            BoardItem::Chart(_) => edit_text(self, whole),
+            BoardItem::Chart(_) | BoardItem::Diagram(_) => edit_text(self, whole),
             b if b.has_text() => edit_text(self, whole),
             _ => Ok(false),
         }

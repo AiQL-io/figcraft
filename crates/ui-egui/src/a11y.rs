@@ -1220,6 +1220,11 @@ fn board_object(doc: &figcraft_doc::Document, id: figcraft_doc::NodeId, n: &figc
             let name = if c.title.is_empty() { tr(c.kind.label()).to_string() } else { c.title.clone() };
             return Some((Role::Group, tr(c.kind.label()), name, table));
         }
+        (Some(BoardItem::Diagram(d)), _) => {
+            // Its text says how everything in it hangs together.
+            let kind = tr(figcraft_engine::board_diagram::kind_label(&d.source));
+            return Some((Role::Group, kind, kind.to_string(), d.source.clone()));
+        }
         (Some(BoardItem::Connector(c)), _) => {
             let end = |e: &End| match e {
                 End::Node { node, .. } if !is_shown(doc, *node) || shown_bounds(doc, *node).is_none() => tr("a hidden object").to_string(),

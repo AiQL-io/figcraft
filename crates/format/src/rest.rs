@@ -866,6 +866,9 @@ impl<'a> Ctx<'a> {
             Some("chart") if frame => {
                 serde_json::from_value::<figcraft_doc::Chart>(b.clone()).ok().map(|c| figcraft_doc::BoardItem::Chart(c.tidied()))
             }
+            Some("diagram") if frame => {
+                serde_json::from_value::<figcraft_doc::Diagram>(b.clone()).ok().map(|d| figcraft_doc::BoardItem::Diagram(d.tidied()))
+            }
             Some("table") if frame => Some(figcraft_doc::BoardItem::Table),
             Some("mindNode") if frame => {
                 let folded = b.get("folded").and_then(Value::as_bool) == Some(true);

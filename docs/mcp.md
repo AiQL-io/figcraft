@@ -1380,6 +1380,17 @@ one undo step and returns the ids it made:
   `retrospective brainstorm weeklyPlanner flowChart kanban`. `board.template {name, x?, y?}` →
   `{name, ids}` places one (its top-left at `x`, `y`; centred in the view without them) as ordinary
   sections, stickies, shapes, connectors and text, selected, in one undo step.
+- `board.diagram {source?, kind?, color?, x?, y?, width?, height?, parent?, edit?}` →
+  `{id, kind, width, height}`: a diagram on one card that keeps its Mermaid text and is drawn from it
+  in the board's theme: `flowchart` or `graph` (with subgraphs), `sequenceDiagram`, `classDiagram`,
+  `stateDiagram-v2`, `erDiagram`, `gantt`, `mindmap`, `timeline`, `pie` and `xychart-beta`. Without
+  `source` it is an example, of `kind` when given. It goes in the free place nearest the middle of
+  the view without `x` and `y`. Colours written in the text (`style`, `classDef`) are left to the
+  theme, which gives each class of boxes its own colour. Text that can't be drawn is refused with
+  its line and the reason, and other kinds of diagram by name. `board.diagramCheck {source}` says
+  whether a text can be drawn and changes nothing; `board.diagramData {id?}` reads a diagram's text;
+  `board.diagramEdit {id?, source?, color?}` changes it, and the card grows or shrinks to fit. For
+  shapes to move one by one, use `board.mermaid`.
 - `board.mermaid {source, x?, y?}` → `{direction, ids, nodes: {diagram id: layer id}, connectors}`
   (the `mermaid_to_board` tool): a Mermaid flowchart (`flowchart` or `graph`, then `TD`, `TB`, `BT`,
   `LR` or `RL`) placed as shapes with text joined by connectors, ranked along its direction (top-left
