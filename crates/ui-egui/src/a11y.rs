@@ -1213,6 +1213,13 @@ fn board_object(doc: &figcraft_doc::Document, id: figcraft_doc::NodeId, n: &figc
         }
         (Some(BoardItem::Shape { shape, .. }), _) => (Role::Group, tr("Shape"), tr(shape.label()).to_string()),
         (Some(BoardItem::CodeBlock { language }), _) => (Role::Code, tr("Code block"), tr(language.label()).to_string()),
+        (Some(BoardItem::Chart(c)), _) => {
+            // Its table, read row by row.
+            let row = |r: &Vec<String>| r.iter().filter(|t| !t.is_empty()).map(String::as_str).collect::<Vec<_>>().join(", ");
+            let table = c.cells.iter().map(row).filter(|r| !r.is_empty()).collect::<Vec<_>>().join("; ");
+            let name = if c.title.is_empty() { tr(c.kind.label()).to_string() } else { c.title.clone() };
+            return Some((Role::Group, tr(c.kind.label()), name, table));
+        }
         (Some(BoardItem::Connector(c)), _) => {
             let end = |e: &End| match e {
                 End::Node { node, .. } if !is_shown(doc, *node) || shown_bounds(doc, *node).is_none() => tr("a hidden object").to_string(),

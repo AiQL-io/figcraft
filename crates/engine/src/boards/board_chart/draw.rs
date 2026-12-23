@@ -59,6 +59,8 @@ pub(super) fn base(kind: ChartKind) -> (f64, f64) {
         ChartKind::Number => (320.0, 200.0),
         ChartKind::Progress => (400.0, 260.0),
         ChartKind::Ring => (480.0, 220.0),
+        ChartKind::Timeline | ChartKind::Steps => (720.0, 200.0),
+        ChartKind::Compare => (520.0, 300.0),
         _ => (480.0, 320.0),
     }
 }
@@ -66,6 +68,9 @@ pub(super) fn base(kind: ChartKind) -> (f64, f64) {
 /// Chart `c` drawn in a box `w` × `h`.
 pub(super) fn draw(c: &Chart, w: f64, h: f64, measure: Measure) -> Vec<Part> {
     let (bw, bh) = base(c.kind);
+    // One that can stand as well as lie is as large either way up.
+    let turned = matches!(c.kind, ChartKind::Timeline | ChartKind::Steps) && w < h * 1.4;
+    let (bw, bh) = if turned { (320.0, 480.0) } else { (bw, bh) };
     let s = (w / bw).min(h / bh).clamp(0.2, 20.0);
     let mut d = Draw { parts: Vec::new(), measure, s, first: usize::from(c.color) };
     let pad = 20.0 * s;
@@ -81,6 +86,9 @@ pub(super) fn draw(c: &Chart, w: f64, h: f64, measure: Measure) -> Vec<Part> {
         ChartKind::Number => d.numbers(c, r),
         ChartKind::Progress => d.progress(c, r),
         ChartKind::Ring => d.rings(c, r),
+        ChartKind::Timeline | ChartKind::Steps if turned => d.standing(c, r),
+        ChartKind::Timeline | ChartKind::Steps => d.lying(c, r),
+        ChartKind::Compare => d.compare(c, r),
         ChartKind::Bar => d.bars(c, r),
         ChartKind::Column | ChartKind::Line | ChartKind::Area => d.upright(c, r),
         ChartKind::Scatter => d.scatter(c, r),
@@ -277,6 +285,43 @@ impl Draw<'_> {
         if lo == 0 { String::new() } else { cut(lo) }
     }
 
+    /// `text` in lines of at most `room`, `most` of them; the last says with "…" that there was more.
+    fn wrap(&self, text: &str, set: Type, room: f64, most: usize) -> Vec<String> {
+        let mut lines: Vec<String> = Vec::new();
+        let mut line = String::new();
+        // A word too long for a line (or a language without spaces) breaks anywhere.
+        let words = text.split_whitespace().flat_map(|w| {
+            let long = self.width(w, set) > room;
+            let parts: Vec<(String, bool)> =
+                if long { w.chars().enumerate().map(|(i, c)| (c.to_string(), i == 0)).collect() } else { vec![(w.to_string(), true)] };
+            parts
+        });
+        for (word, apart) in words {
+            let next = if line.is_empty() || !apart { format!("{line}{word}") } else { format!("{line} {word}") };
+            if line.is_empty() || self.width(&next, set) <= room {
+                line = next;
+            } else {
+                lines.push(std::mem::replace(&mut line, word));
+            }
+        }
+        lines.push(line);
+        if lines.len() > most {
+            let rest = lines.split_off(most.max(1) - 1).join(" ");
+            lines.push(self.fit(&rest, set, room));
+        }
+        lines
+    }
+
+    /// Lines of text one under another, from `at` down; how tall they are.
+    fn lines(&mut self, lines: Vec<String>, set: Type, ink: Ink, at: Point, across: f64) -> f64 {
+        let step = set.size * 1.3;
+        let n = lines.iter().filter(|l| !l.is_empty()).count();
+        for (i, l) in lines.into_iter().enumerate() {
+            self.text(l, set, ink, Point::new(at.x, at.y + step * (i as f64 + 0.5)), (across, 0.5));
+        }
+        n as f64 * step
+    }
+
     fn text(&mut self, text: String, set: Type, ink: Ink, at: Point, anchor: (f64, f64)) {
         if !text.trim().is_empty() {
             self.parts.push(Part::Text { text, set, ink, at, anchor });
@@ -399,7 +444,7 @@ impl Draw<'_> {
         if columns {
             self.columns(c, (slot, plot.x0), (&y, zero), labelled.then_some(&format), bold);
         } else {
-            self.lines(c, (&x, &y, zero), labelled.then_some(&format), stacked);
+            self.curves(c, (&x, &y, zero), labelled.then_some(&format), stacked);
         }
     }
 
@@ -463,7 +508,7 @@ impl Draw<'_> {
         (last(true), last(false))
     }
 
-    fn lines(&mut self, c: &Chart, (x, y, zero): (&dyn Fn(usize) -> f64, &dyn Fn(f64) -> f64, f64), labels: Option<&Format>, stacked: bool) {
+    fn curves(&mut self, c: &Chart, (x, y, zero): (&dyn Fn(usize) -> f64, &dyn Fn(f64) -> f64, f64), labels: Option<&Format>, stacked: bool) {
         let (s, bold) = (self.s, self.value());
         let mut base = vec![0.0; c.rows()];
         for k in 0..c.series() {
@@ -708,37 +753,175 @@ impl Draw<'_> {
         }
     }
 
-    /// Rows that name or hold something, at most `most`.
-    fn figures(c: &Chart, most: usize) -> Vec<usize> {
-        (0..c.rows()).filter(|r| !c.row_name(*r).is_empty() || !c.cell(*r, 0).is_empty()).take(most).collect()
+    /// Rows that name or hold something, at most `most`; how many more there are goes in the corner
+    /// of `r`.
+    fn figures(&mut self, c: &Chart, most: usize, r: Rect) -> Vec<usize> {
+        let mut rows: Vec<usize> = (0..c.rows()).filter(|r| !c.row_name(*r).is_empty() || !c.cell(*r, 0).is_empty()).collect();
+        if rows.len() > most {
+            let more = format!("+{}", rows.len() - most);
+            self.text(more, self.label(), Ink::Weak, Point::new(r.x1, r.y1 + 16.0 * self.s), (1.0, 1.0));
+            rows.truncate(most);
+        }
+        rows
     }
 
-    /// A figure for each row, side by side: a stroke of colour, the value as typed, its name and,
-    /// from the next column, a note.
+    /// A figure for each row, up to four beside one another: a stroke of colour, the value as typed,
+    /// its name and, from the next column, a note.
     fn numbers(&mut self, c: &Chart, r: Rect) {
-        let rows = Self::figures(c, 4);
-        let (s, gap) = (self.s, 24.0 * self.s);
-        let w = (r.width() - gap * (rows.len().max(1) - 1) as f64) / rows.len().max(1) as f64;
+        let rows = self.figures(c, 12, r);
+        let (s, gap, n) = (self.s, 24.0 * self.s, rows.len().max(1));
+        // Three or, on a wide card, four in a row; four on another card are two and two.
+        let across = if r.width() > r.height() * 2.2 && n % 4 != 1 {
+            n.min(4)
+        } else if n == 4 {
+            2
+        } else {
+            n.min(3)
+        };
+        let down = n.div_ceil(across);
+        let w = (r.width() - gap * (across - 1) as f64) / across as f64;
+        let h = (r.height() - 12.0 * s * (down - 1) as f64) / down as f64;
         let big = |size: f64| Type { size, bold: true, heading: true };
         // As large as the longest value lets all of them be.
         let widest = rows.iter().map(|i| self.width(c.cell(*i, 0), big(100.0))).fold(1.0, f64::max);
         let noted = rows.iter().any(|i| !c.cell(*i, 1).is_empty());
-        let (name, note) = (Type { size: 17.0 * s, ..self.value() }, self.label());
-        let rest = (18.0 + 28.0 + if noted { 22.0 } else { 0.0 }) * s;
-        let size = (w / widest * 99.0).min((r.height() - rest).max(1.0) / 1.25).min(110.0 * s).max(1.0);
-        let top = r.y0 + ((r.height() - rest - size * 1.25) / 2.0).max(0.0);
+        // The small print shrinks with its share of the card.
+        let k = (h / (100.0 * s)).clamp(0.3, 1.0) * s;
+        let (name, note) = (Type { size: 17.0 * k, ..self.value() }, Type { size: 13.0 * k, ..self.label() });
+        let rest = (18.0 + 28.0 + if noted { 22.0 } else { 0.0 }) * k;
+        let size = (w / widest * 99.0).min((h - rest).max(1.0) / 1.25).min(110.0 * s).max(1.0);
         for (i, row) in rows.into_iter().enumerate() {
-            let x = r.x0 + i as f64 * (w + gap);
+            let x = r.x0 + (i % across) as f64 * (w + gap);
+            let top = r.y0 + (i / across) as f64 * (h + 12.0 * s) + ((h - rest - size * 1.25) / 2.0).max(0.0);
             let mut mark = BezPath::new();
-            mark.extend(figcraft_geom::kurbo::RoundedRect::new(x, top, x + (44.0 * s).min(w), top + 6.0 * s, 3.0 * s).path_elements(0.01));
+            mark.extend(figcraft_geom::kurbo::RoundedRect::new(x, top, x + (44.0 * k).min(w), top + 6.0 * k, 3.0 * k).path_elements(0.01));
             self.fill(mark, Ink::Series(self.color(i)), 1.0);
-            let middle = top + 18.0 * s + size * 0.625;
+            let middle = top + 18.0 * k + size * 0.625;
             self.text(c.cell(row, 0).to_string(), big(size), Ink::Text, Point::new(x, middle), (0.0, 0.5));
             let y = middle + size * 0.625;
             let text = self.fit(c.row_name(row), name, w);
             self.text(text, name, Ink::Text, Point::new(x, y), (0.0, 0.0));
             let text = self.fit(c.cell(row, 1), note, w);
-            self.text(text, note, Ink::Weak, Point::new(x, y + 28.0 * s), (0.0, 0.0));
+            self.text(text, note, Ink::Weak, Point::new(x, y + 28.0 * k), (0.0, 0.0));
+        }
+    }
+
+    /// The number or dot of row `i` of a timeline or of steps, `r` big, at `at`.
+    fn marker(&mut self, c: &Chart, i: usize, at: Point, r: f64) {
+        let mut dot = BezPath::new();
+        circle(&mut dot, at, r);
+        let ink = Ink::Series(self.color(i));
+        if c.kind == ChartKind::Steps {
+            self.fill(dot, ink, 1.0);
+            let set = Type { size: r * 1.05, bold: true, heading: true };
+            self.text((i + 1).to_string(), set, Ink::On(self.color(i)), at, (0.5, 0.5));
+        } else {
+            self.parts.push(Part::Shape { path: dot, fill: Some((ink, 1.0)), stroke: Some(Pen { ink: Ink::Card, width: 3.0 * self.s }) });
+        }
+    }
+
+    /// A timeline or steps from left to right.
+    fn lying(&mut self, c: &Chart, r: Rect) {
+        let rows = self.figures(c, 10, r);
+        let (s, steps) = (self.s, c.kind == ChartKind::Steps);
+        let slot = r.width() / rows.len().max(1) as f64;
+        let k = (slot / (130.0 * s)).clamp(0.55, 1.0) * s;
+        let head = Type { size: 18.0 * k, bold: true, heading: true };
+        let (bold, note) = (Type { size: 14.0 * k, ..self.value() }, Type { size: 13.0 * k, ..self.label() });
+        let dot = if steps { 22.0 * k } else { 9.0 * k };
+        // Steps have their number over their name; moments have their date over the line.
+        let y = r.y0 + if steps { dot + 4.0 * s } else { 40.0 * k };
+        let mut line = BezPath::new();
+        line.move_to((r.x0 + if steps { dot } else { 0.0 }, y));
+        line.line_to((if steps { r.x1 - slot + dot } else { r.x1 }, y));
+        self.stroke(line, Ink::Edge, 3.0 * s);
+        for (i, row) in rows.into_iter().enumerate() {
+            let (x, room) = (r.x0 + slot * i as f64, slot - 14.0 * k);
+            self.marker(c, i, Point::new(x + dot, y), dot);
+            let mut at = Point::new(x, y + dot + 12.0 * k);
+            let name = self.fit(c.row_name(row), head, room);
+            if steps {
+                at.y += self.lines(vec![name], head, Ink::Text, at, 0.0) + 2.0 * k;
+            } else {
+                self.text(name, head, Ink::Text, Point::new(x, y - dot - 8.0 * k), (0.0, 1.0));
+            }
+            self.story(c, row, (at, room, r.y1), (bold, note));
+        }
+    }
+
+    /// What a moment or a step says under its name, from `at` in a width of `room` down to `end`: the
+    /// first text of a moment in bold, the others plain.
+    fn story(&mut self, c: &Chart, row: usize, (mut at, room, end): (Point, f64, f64), (bold, note): (Type, Type)) {
+        let steps = c.kind == ChartKind::Steps;
+        for k in 0..c.series().min(3) {
+            let (set, ink) = if k == 0 && !steps { (bold, Ink::Text) } else { (note, Ink::Weak) };
+            let most = ((end - at.y) / (set.size * 1.3) + 0.01).floor().max(0.0) as usize;
+            if most == 0 || c.cell(row, k).is_empty() {
+                continue;
+            }
+            let lines = self.wrap(c.cell(row, k), set, room, most);
+            at.y += self.lines(lines, set, ink, at, 0.0) + set.size * 0.2;
+        }
+    }
+
+    /// The same from top to bottom.
+    fn standing(&mut self, c: &Chart, r: Rect) {
+        let rows = self.figures(c, 10, r);
+        let (s, steps) = (self.s, c.kind == ChartKind::Steps);
+        let slot = r.height() / rows.len().max(1) as f64;
+        let k = (slot / (84.0 * s)).clamp(0.4, 1.0) * s;
+        let head = Type { size: 18.0 * k, bold: true, heading: true };
+        let (bold, note) = (Type { size: 14.0 * k, ..self.value() }, Type { size: 13.0 * k, ..self.label() });
+        let dot = if steps { 20.0 * k } else { 9.0 * k };
+        let mut line = BezPath::new();
+        line.move_to((r.x0 + dot, r.y0 + dot));
+        line.line_to((r.x0 + dot, if steps { r.y1 - slot + dot } else { r.y1 }));
+        self.stroke(line, Ink::Edge, 3.0 * s);
+        for (i, row) in rows.into_iter().enumerate() {
+            let y = r.y0 + slot * i as f64;
+            self.marker(c, i, Point::new(r.x0 + dot, y + dot), dot);
+            let x = r.x0 + 2.0 * dot + 14.0 * k;
+            let room = r.x1 - x;
+            let name = self.fit(c.row_name(row), head, room);
+            let mut at = Point::new(x, y + dot - head.size * 0.65);
+            at.y += self.lines(vec![name], head, Ink::Text, at, 0.0);
+            self.story(c, row, (at, room, y + slot - 4.0 * k), (bold, note));
+        }
+    }
+
+    /// The columns as cards side by side, a line for each row.
+    fn compare(&mut self, c: &Chart, r: Rect) {
+        let (n, rows) = (c.series().max(1), self.figures(c, 12, r));
+        let (s, gap) = (self.s, 14.0 * self.s);
+        let w = (r.width() - gap * (n - 1) as f64) / n as f64;
+        let k = (w / (200.0 * s)).clamp(0.5, 1.0) * s;
+        let head = Type { size: 18.0 * k, bold: true, heading: true };
+        let (top, pad) = (44.0 * k, 14.0 * k);
+        let slot = (r.height() - top - pad) / rows.len().max(1) as f64;
+        let named = rows.iter().any(|i| !c.row_name(*i).is_empty());
+        let size = (15.0 * k).min(slot / if named { 2.7 } else { 1.7 }).max(1.0);
+        let (value, name) = (Type { size, bold: named, heading: false }, Type { size: size * 0.8, ..self.label() });
+        for col in 0..n {
+            let x = r.x0 + col as f64 * (w + gap);
+            let (color, room) = (self.color(col), w - 2.0 * pad);
+            let (mut body, mut band) = (BezPath::new(), BezPath::new());
+            bar(&mut body, (x, x + w), r.y0 + top, r.y1, 10.0 * s, true);
+            bar(&mut band, (x, x + w), r.y0 + top, r.y0, 10.0 * s, true);
+            self.fill(body, Ink::Series(color), 0.12);
+            self.fill(band, Ink::Series(color), 1.0);
+            let text = self.fit(c.series_name(col), head, room);
+            self.text(text, head, Ink::On(color), Point::new(x + pad, r.y0 + top / 2.0), (0.0, 0.5));
+            for (i, row) in rows.iter().enumerate() {
+                let mut at = Point::new(x + pad, r.y0 + top + pad * 0.7 + slot * i as f64);
+                let end = at.y + slot;
+                if named {
+                    let text = self.fit(c.row_name(*row), name, room);
+                    at.y += self.lines(vec![text], name, Ink::Weak, at, 0.0);
+                }
+                let most = ((end - at.y) / (size * 1.3) + 0.01).floor().max(1.0) as usize;
+                let lines = self.wrap(c.cell(*row, col), value, room, most);
+                self.lines(lines, value, Ink::Text, at, 0.0);
+            }
         }
     }
 
@@ -752,7 +935,7 @@ impl Draw<'_> {
     }
 
     fn progress(&mut self, c: &Chart, r: Rect) {
-        let rows = Self::figures(c, 12);
+        let rows = self.figures(c, 20, r);
         let (s, slot) = (self.s, (r.height() / rows.len().max(1) as f64).min(84.0 * self.s));
         let top = r.y0 + (r.height() - slot * rows.len() as f64) / 2.0;
         let size = (15.0 * s).min(slot * 0.36);
@@ -782,7 +965,7 @@ impl Draw<'_> {
     }
 
     fn rings(&mut self, c: &Chart, r: Rect) {
-        let rows = Self::figures(c, 8);
+        let rows = self.figures(c, 12, r);
         let s = self.s;
         // As many across as make them largest.
         let n = rows.len().max(1);

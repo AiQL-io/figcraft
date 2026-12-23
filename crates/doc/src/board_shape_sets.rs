@@ -17,10 +17,11 @@ pub enum ShapeSet {
     Architecture,
     Uml,
     Journey,
+    Icons,
 }
 
 impl ShapeSet {
-    pub const ALL: [ShapeSet; 5] = [ShapeSet::Basic, ShapeSet::Flowchart, ShapeSet::Architecture, ShapeSet::Uml, ShapeSet::Journey];
+    pub const ALL: [ShapeSet; 6] = [ShapeSet::Basic, ShapeSet::Flowchart, ShapeSet::Architecture, ShapeSet::Uml, ShapeSet::Journey, ShapeSet::Icons];
 
     /// The id used in commands, and the English name shown in the UI.
     fn names(self) -> (&'static str, &'static str) {
@@ -30,6 +31,7 @@ impl ShapeSet {
             ShapeSet::Architecture => ("architecture", "Architecture and network"),
             ShapeSet::Uml => ("uml", "UML activity and state"),
             ShapeSet::Journey => ("journey", "Journey and site map"),
+            ShapeSet::Icons => ("icons", "Icons"),
         }
     }
 
@@ -86,6 +88,7 @@ impl ShapeSet {
             ShapeSet::Architecture => &[Server, Database, Cloud, User, Queue, Firewall, Browser, MobileDevice],
             ShapeSet::Uml => &[Action, Diamond, State, FinalNode, SendSignal, ReceiveSignal],
             ShapeSet::Journey => &[User, Page, PageGroup, Milestone, Chevron, SpeechBubble, ArrowRight],
+            ShapeSet::Icons => &BoardShape::ICONS,
         }
     }
 
@@ -130,6 +133,18 @@ impl BoardShape {
             BoardShape::Milestone => "flag goal",
             BoardShape::Diamond => "decision choice",
             BoardShape::Chevron => "stage step phase",
+            BoardShape::Lightbulb => "idea insight",
+            BoardShape::Heart => "love like favorite health",
+            BoardShape::Check => "done yes success approved",
+            BoardShape::Clock => "time hour deadline schedule",
+            BoardShape::Target => "goal aim objective focus",
+            BoardShape::Calendar => "date schedule month",
+            BoardShape::Mail => "email envelope message letter",
+            BoardShape::Lock => "security private password",
+            BoardShape::Trophy => "award win prize success",
+            BoardShape::Gear => "settings process machine",
+            BoardShape::Growth => "chart increase bars results",
+            BoardShape::Pin => "location place address",
             BoardShape::SpeechBubble => "quote comment thought",
             _ => "",
         }
@@ -265,4 +280,104 @@ pub(crate) fn milestone(w: f64, h: f64) -> BezPath {
     p.move_to(at(0.35, 1.0));
     p.line_to(at(0.65, 1.0));
     p
+}
+
+/// The outline `d` (closed SVG path data in a box of 100 × 100) in a `w` × `h` box, with the closed
+/// outlines `holes` cut out of it: what is behind shows through, so they are seen on every colour.
+fn picture(w: f64, h: f64, d: &str, holes: &str) -> BezPath {
+    let outline = BezPath::from_svg(d).unwrap_or_default();
+    let mut p = outline.clone();
+    for hole in BezPath::from_svg(holes).unwrap_or_default().elements().split_inclusive(|e| *e == figcraft_geom::kurbo::PathEl::ClosePath) {
+        let hole = BezPath::from_vec(hole.to_vec());
+        // Turning the other way round from the outline is what makes it a hole.
+        p.extend(if hole.area() * outline.area() > 0.0 { hole.reverse_subpaths() } else { hole });
+    }
+    figcraft_geom::Affine::scale_non_uniform(w / 100.0, h / 100.0) * p
+}
+
+/// A circle about the middle of the box of 100, as path data.
+fn disc(r: f64) -> String {
+    let k = r * 0.552_284_75;
+    let (a, b, c, d) = (50.0 - r, 50.0 - k, 50.0 + k, 50.0 + r);
+    format!("M50 {a}C{c} {a} {d} {b} {d} 50C{d} {c} {c} {d} 50 {d}C{b} {d} {a} {c} {a} 50C{a} {b} {b} {a} 50 {a}Z")
+}
+
+/// A bulb over its screw thread.
+pub(crate) fn lightbulb(w: f64, h: f64) -> BezPath {
+    let bulb = "M34 72C34 60 2 58 2 34C2 14 24 0 50 0C76 0 98 14 98 34C98 58 66 60 66 72L66 90C66 96 60 100 50 100C40 100 34 96 34 90Z";
+    picture(w, h, bulb, "M33 73L67 73L67 77L33 77ZM33 84L67 84L67 88L33 88Z")
+}
+
+pub(crate) fn heart(w: f64, h: f64) -> BezPath {
+    picture(w, h, "M50 100C20 74 0 56 0 30C0 12 13 0 28 0C38 0 46 5 50 14C54 5 62 0 72 0C87 0 100 12 100 30C100 56 80 74 50 100Z", "")
+}
+
+/// A disc with a tick.
+pub(crate) fn check(w: f64, h: f64) -> BezPath {
+    picture(w, h, &disc(50.0), "M22 51L30 43L43 56L70 28L78 36L43 72Z")
+}
+
+/// A disc with two hands.
+pub(crate) fn clock(w: f64, h: f64) -> BezPath {
+    picture(w, h, &disc(50.0), "M46 16L54 16L54 46L74 46L74 54L46 54Z")
+}
+
+/// Rings about a middle.
+pub(crate) fn target(w: f64, h: f64) -> BezPath {
+    let mut p = picture(w, h, &disc(50.0), &disc(37.0));
+    p.extend(picture(w, h, &disc(25.0), &disc(12.0)));
+    p
+}
+
+/// A page of a wall calendar, its two rings over the top.
+pub(crate) fn calendar(w: f64, h: f64) -> BezPath {
+    let page = "M6 10L22 10L22 0L32 0L32 10L68 10L68 0L78 0L78 10L94 10C97 10 100 13 100 16L100 94C100 97 97 100 94 100L6 100C3 100 0 97 0 94L0 16C0 13 3 10 6 10Z";
+    picture(w, h, page, "M8 28L92 28L92 34L8 34Z")
+}
+
+/// An envelope with its flap.
+pub(crate) fn mail(w: f64, h: f64) -> BezPath {
+    picture(
+        w,
+        h,
+        "M5 8L95 8C98 8 100 10 100 13L100 87C100 90 98 92 95 92L5 92C2 92 0 90 0 87L0 13C0 10 2 8 5 8Z",
+        "M8 18L50 50L92 18L92 26L50 58L8 26Z",
+    )
+}
+
+/// A padlock with its keyhole.
+pub(crate) fn lock(w: f64, h: f64) -> BezPath {
+    let body = "M18 42L18 32C18 12 32 0 50 0C68 0 82 12 82 32L82 42L94 42C97 42 100 45 100 48L100 94C100 97 97 100 94 100L6 100C3 100 0 97 0 94L0 48C0 45 3 42 6 42Z";
+    picture(w, h, body, "M32 42L32 32C32 21 40 14 50 14C60 14 68 21 68 32L68 42ZM42 62L58 62L55 82L45 82Z")
+}
+
+/// A cup with two handles on a foot.
+pub(crate) fn trophy(w: f64, h: f64) -> BezPath {
+    let cup = "M20 0L80 0L80 8L100 8C100 32 92 44 76 47C71 57 64 63 57 65L57 84L76 84L76 100L24 100L24 84L43 84L43 65C36 63 29 57 24 47C8 44 0 32 0 8L20 8Z";
+    picture(w, h, cup, "M8 15L20 15C20 24 21 32 22 38C14 35 9 27 8 15ZM92 15L80 15C80 24 79 32 78 38C86 35 91 27 92 15Z")
+}
+
+/// A wheel with eight teeth about its hub.
+pub(crate) fn gear(w: f64, h: f64) -> BezPath {
+    let mut d = String::new();
+    for i in 0..8_u8 {
+        // A tooth: up its side, along its top, down, and to the next one's foot.
+        for (turn, r) in [(-0.3, 37.0), (-0.2, 50.0), (0.2, 50.0), (0.3, 37.0)] {
+            let a = (f64::from(i) + turn) * std::f64::consts::FRAC_PI_4;
+            let (x, y) = (50.0 + r * a.sin(), 50.0 - r * a.cos());
+            d.push_str(&format!("{}{x} {y}", if d.is_empty() { "M" } else { "L" }));
+        }
+    }
+    picture(w, h, &format!("{d}Z"), &disc(16.0))
+}
+
+/// Four bars, each taller than the last.
+pub(crate) fn growth(w: f64, h: f64) -> BezPath {
+    picture(w, h, "M0 72L22 72L22 100L0 100ZM26 50L48 50L48 100L26 100ZM52 26L74 26L74 100L52 100ZM78 0L100 0L100 100L78 100Z", "")
+}
+
+/// A map's pin.
+pub(crate) fn pin(w: f64, h: f64) -> BezPath {
+    let hole = "M50 20C61 20 68 26 68 34C68 42 61 48 50 48C39 48 32 42 32 34C32 26 39 20 50 20Z";
+    picture(w, h, "M50 100C28 70 2 56 2 34C2 14 22 0 50 0C78 0 98 14 98 34C98 56 72 70 50 100Z", hole)
 }

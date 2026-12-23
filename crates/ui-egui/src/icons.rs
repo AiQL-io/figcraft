@@ -224,6 +224,8 @@ icons! {
     Templates,
     /// Board themes: a painter's palette.
     Palette,
+    /// Board charts: three bars on a line.
+    Chart,
     Table,
     AddRow,
     RemoveRow,

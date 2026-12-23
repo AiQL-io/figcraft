@@ -4,7 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// What a chart is drawn as. The last three show single figures.
+/// What a chart is drawn as. From [`ChartKind::Number`] on they show figures and texts rather than
+/// plot a table.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ChartKind {
@@ -22,11 +23,17 @@ pub enum ChartKind {
     Progress,
     /// The same as rings.
     Ring,
+    /// Rows as moments along a line: when, what, and a note.
+    Timeline,
+    /// Rows as numbered steps: a name and what happens.
+    Steps,
+    /// Columns as cards side by side, a line for each row.
+    Compare,
 }
 
 impl ChartKind {
     /// In menu order.
-    pub const ALL: [ChartKind; 10] = [
+    pub const ALL: [ChartKind; 13] = [
         ChartKind::Column,
         ChartKind::Bar,
         ChartKind::Line,
@@ -37,6 +44,9 @@ impl ChartKind {
         ChartKind::Number,
         ChartKind::Progress,
         ChartKind::Ring,
+        ChartKind::Timeline,
+        ChartKind::Steps,
+        ChartKind::Compare,
     ];
 
     pub fn id(self) -> &'static str {
@@ -51,6 +61,9 @@ impl ChartKind {
             ChartKind::Number => "number",
             ChartKind::Progress => "progress",
             ChartKind::Ring => "ring",
+            ChartKind::Timeline => "timeline",
+            ChartKind::Steps => "steps",
+            ChartKind::Compare => "compare",
         }
     }
 
@@ -71,6 +84,9 @@ impl ChartKind {
             ChartKind::Number => "Big number",
             ChartKind::Progress => "Progress bars",
             ChartKind::Ring => "Progress rings",
+            ChartKind::Timeline => "Timeline",
+            ChartKind::Steps => "Steps",
+            ChartKind::Compare => "Comparison",
         }
     }
 
@@ -84,9 +100,10 @@ impl ChartKind {
         matches!(self, ChartKind::Pie | ChartKind::Donut)
     }
 
-    /// Whether it shows single figures rather than plotting a table.
-    pub fn is_figure(self) -> bool {
-        matches!(self, ChartKind::Number | ChartKind::Progress | ChartKind::Ring)
+    /// Whether it plots its table (so its marks can carry values and its series a legend), rather
+    /// than showing figures or texts.
+    pub fn plots(self) -> bool {
+        !matches!(self, ChartKind::Number | ChartKind::Progress | ChartKind::Ring | ChartKind::Timeline | ChartKind::Steps | ChartKind::Compare)
     }
 }
 
@@ -115,6 +132,10 @@ pub struct Chart {
     /// Which chart colour the first series has; the others follow in order.
     #[serde(skip_serializing_if = "crate::node::is_default")]
     pub color: u8,
+    /// Where the app around the editor got the table, in its own words (it can then offer newer
+    /// numbers); empty for a table typed here.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub source: String,
 }
 
 /// A number as it is written in a cell: its value, and what stands before and after its digits.
@@ -183,6 +204,7 @@ impl Chart {
     /// columns at the end (at least a name row and column with one value).
     pub fn tidied(mut self) -> Self {
         self.title = clip(&self.title);
+        self.source = clip(&self.source);
         self.cells.truncate(CHART_MAX_ROWS + 1);
         for r in &mut self.cells {
             r.truncate(CHART_MAX_COLUMNS);

@@ -8,6 +8,7 @@ pub use crate::field_math::{Rel, Typed, eval, parse, stepped};
 use crate::i18n::{tr, tr_noop};
 use crate::icons::{self, Icon};
 use crate::theme::{Tokens, regular, semibold};
+pub(crate) mod board_charts;
 pub(crate) mod board_picker;
 pub(crate) mod board_themes;
 pub mod colorpicker;
@@ -1358,7 +1359,7 @@ pub(crate) fn select_all_next(ui: &Ui, te_id: Id, text: &str) {
 }
 
 /// Selects all of `text` in editor `te_id`.
-fn select_all(ui: &Ui, te_id: Id, text: &str) {
+pub(crate) fn select_all(ui: &Ui, te_id: Id, text: &str) {
     let mut state = egui::TextEdit::load_state(ui.ctx(), te_id).unwrap_or_default();
     let all = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(text.chars().count()));
     state.cursor.set_char_range(Some(all));

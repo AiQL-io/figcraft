@@ -133,6 +133,8 @@ mod async_dialog_tests;
 #[cfg(test)]
 mod blend_preview_tests;
 #[cfg(test)]
+mod board_charts_tests;
+#[cfg(test)]
 mod board_reading_order_tests;
 #[cfg(test)]
 mod bool_menu_icon_tests;
@@ -589,6 +591,7 @@ pub use canvas::stamp_wheel;
 pub use canvas::variant_add;
 pub use canvas::widget_bar;
 pub use dialogs::branch_ui;
+pub use dialogs::chart_data;
 pub use dialogs::check_designs;
 pub use dialogs::credits;
 pub use dialogs::import_report;
@@ -627,6 +630,7 @@ pub use panels::typography;
 pub use panels::variable_ui;
 pub use panels::vector_panel;
 pub use panels::versions;
+use widgets::board_charts;
 use widgets::board_picker;
 use widgets::board_themes;
 pub use widgets::colorpicker;
@@ -879,6 +883,8 @@ pub struct UiState {
     pub missing_fonts: Option<missing_fonts::Shown>,
     /// The eyedropper's Cmd/Ctrl+Shift pick, to make a colour style or variable of.
     pub sampled_color: Option<sampled_color::SampledColor>,
+    /// The window with a board chart's data, while open.
+    pub chart_data: Option<chart_data::ChartData>,
     /// The Check designs window: hard-coded values that a variable or style holds.
     pub check_designs: Option<check_designs::Shown>,
     pub screenshot_requests: Vec<(u64, String)>,
@@ -1111,6 +1117,7 @@ impl Default for UiState {
             font_checks: Vec::new(),
             missing_fonts: None,
             sampled_color: None,
+            chart_data: None,
             check_designs: None,
             screenshot_requests: Vec::new(),
             frame_ms: 0.0,

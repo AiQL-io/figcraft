@@ -288,17 +288,17 @@ pub(crate) fn bar_width(app: &FigApp) -> f32 {
 }
 
 /// The main toolbar pill's width: the tool groups with their flyout carets, Actions and the mode
-/// switcher (boards: the templates, the themes and the Design panel's buttons instead).
+/// switcher (boards: the charts, the templates, the themes and the Design panel's buttons instead).
 fn main_width(groups: &[Group], board: bool) -> f32 {
     let tools: f32 = groups.iter().map(|g| TOOL_CELL + if g.has_flyout() { FLYOUT_GAP + FLYOUT_W } else { 0.0 }).sum();
-    // The end, and the gaps that aren't a group's own: after Actions (and between a board's three
+    // The end, and the gaps that aren't a group's own: after Actions (and between a board's four
     // buttons, which the end counts as one item).
-    let (end, gaps) = if board { (3.0 * TOOL_CELL, 3.0) } else { (5.0 * TOOL_CELL, 1.0) };
+    let (end, gaps) = if board { (4.0 * TOOL_CELL, 4.0) } else { (5.0 * TOOL_CELL, 1.0) };
     PAD * 2.0 + tools + (groups.len() as f32 + gaps) * GAP + TOOL_CELL + end
 }
 
 /// The main toolbar pill: the tool groups with their flyouts, Actions, then the
-/// Draw · Design · Prototype · Animation · Inspect mode switcher (on a board, its three buttons).
+/// Draw · Design · Prototype · Animation · Inspect mode switcher (on a board, its four buttons).
 fn main_toolbar(app: &mut FigApp, ui: &mut Ui, canvas: Rect, t: &Tokens, groups: &'static [Group], board: bool) {
     let width = main_width(groups, board);
     let rect = pill(ui, &mut app.ui.nav, canvas, width, t);
@@ -316,6 +316,9 @@ fn main_toolbar(app: &mut FigApp, ui: &mut Ui, canvas: Rect, t: &Tokens, groups:
     x = actions_button(app, ui, x, cy, row, t);
     if board {
         // Boards have no prototypes or Dev Mode; the Design panel is hidden until asked for.
+        let charts = row.place(Rect::from_min_size(pos2(x, cy - TOOL_CELL / 2.0), vec2(TOOL_CELL, TOOL_CELL)));
+        crate::board_charts::button(app, ui, pos2(charts.min.x, cy), rect.min.y, t);
+        x += TOOL_CELL + GAP;
         let templates = row.place(Rect::from_min_size(pos2(x, cy - TOOL_CELL / 2.0), vec2(TOOL_CELL, TOOL_CELL)));
         crate::board_picker::button(app, ui, pos2(templates.min.x, cy), rect.min.y, t);
         x += TOOL_CELL + GAP;
@@ -1100,7 +1103,7 @@ mod tests {
         assert!(pill.max.x <= window.max.x - 8.0 && pill.center().x < off.center().x, "{pill:?}");
     }
 
-    /// The width the pill asks for is the width its items take — the groups, Actions and the end (the mode switcher, or a board's two buttons), PAD in from either end and one
+    /// The width the pill asks for is the width its items take — the groups, Actions and the end (the mode switcher, or a board's four buttons), PAD in from either end and one
     /// GAP apart — so its last item ends exactly PAD from its right edge.
     #[test]
     fn the_pill_is_as_wide_as_its_items() {
@@ -1112,7 +1115,7 @@ mod tests {
                 x += TOOL_CELL + if g.has_flyout() { FLYOUT_GAP + FLYOUT_W } else { 0.0 } + GAP;
             }
             x += TOOL_CELL + GAP; // Actions
-            let end = if board { 3.0 * TOOL_CELL + 2.0 * GAP } else { 5.0 * TOOL_CELL };
+            let end = if board { 4.0 * TOOL_CELL + 3.0 * GAP } else { 5.0 * TOOL_CELL };
             assert!((x + end - (pill.max.x - PAD)).abs() < 0.01, "board {board}: {} vs {}", x + end, pill.max.x - PAD);
         }
     }

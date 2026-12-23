@@ -367,6 +367,19 @@ pub enum BoardShape {
     Page,
     PageGroup,
     Milestone,
+    // Pictograms.
+    Lightbulb,
+    Heart,
+    Check,
+    Clock,
+    Target,
+    Calendar,
+    Mail,
+    Lock,
+    Trophy,
+    Gear,
+    Growth,
+    Pin,
 }
 
 impl BoardShape {
@@ -423,9 +436,25 @@ impl BoardShape {
         BoardShape::Milestone,
     ];
 
-    /// Every outline: [`BoardShape::ALL`], then [`BoardShape::MORE`].
+    /// The pictograms, which the More shapes panel offers too.
+    pub const ICONS: [BoardShape; 12] = [
+        BoardShape::Lightbulb,
+        BoardShape::Heart,
+        BoardShape::Check,
+        BoardShape::Clock,
+        BoardShape::Target,
+        BoardShape::Calendar,
+        BoardShape::Mail,
+        BoardShape::Lock,
+        BoardShape::Trophy,
+        BoardShape::Gear,
+        BoardShape::Growth,
+        BoardShape::Pin,
+    ];
+
+    /// Every outline: [`BoardShape::ALL`], [`BoardShape::MORE`], then [`BoardShape::ICONS`].
     pub fn every() -> impl Iterator<Item = BoardShape> {
-        BoardShape::ALL.into_iter().chain(BoardShape::MORE)
+        BoardShape::ALL.into_iter().chain(BoardShape::MORE).chain(BoardShape::ICONS)
     }
 
     /// The id used in commands and saved files, and the English name shown in the UI.
@@ -475,6 +504,18 @@ impl BoardShape {
             BoardShape::Page => ("page", "Web page"),
             BoardShape::PageGroup => ("pageGroup", "Page group"),
             BoardShape::Milestone => ("milestone", "Milestone"),
+            BoardShape::Lightbulb => ("lightbulb", "Light bulb"),
+            BoardShape::Heart => ("heart", "Heart"),
+            BoardShape::Check => ("check", "Check mark"),
+            BoardShape::Clock => ("clock", "Clock"),
+            BoardShape::Target => ("target", "Target"),
+            BoardShape::Calendar => ("calendar", "Calendar"),
+            BoardShape::Mail => ("mail", "Mail"),
+            BoardShape::Lock => ("lock", "Lock"),
+            BoardShape::Trophy => ("trophy", "Trophy"),
+            BoardShape::Gear => ("gear", "Gear"),
+            BoardShape::Growth => ("growth", "Growth"),
+            BoardShape::Pin => ("pin", "Map pin"),
         }
     }
 
@@ -616,6 +657,18 @@ impl BoardShape {
             BoardShape::Page => with_lines(Rect::new(0.0, 0.0, w, h).to_path(0.1), w, h, &[[0.0, 0.2, 1.0, 0.2]]),
             BoardShape::PageGroup => sets::page_group(w, h),
             BoardShape::Milestone => sets::milestone(w, h),
+            BoardShape::Lightbulb => sets::lightbulb(w, h),
+            BoardShape::Heart => sets::heart(w, h),
+            BoardShape::Check => sets::check(w, h),
+            BoardShape::Clock => sets::clock(w, h),
+            BoardShape::Target => sets::target(w, h),
+            BoardShape::Calendar => sets::calendar(w, h),
+            BoardShape::Mail => sets::mail(w, h),
+            BoardShape::Lock => sets::lock(w, h),
+            BoardShape::Trophy => sets::trophy(w, h),
+            BoardShape::Gear => sets::gear(w, h),
+            BoardShape::Growth => sets::growth(w, h),
+            BoardShape::Pin => sets::pin(w, h),
         }
     }
 
@@ -632,6 +685,9 @@ impl BoardShape {
                 | BoardShape::Or
                 | BoardShape::Cloud
                 | BoardShape::FinalNode
+                | BoardShape::Target
+                | BoardShape::Clock
+                | BoardShape::Gear
         )
     }
 
@@ -679,6 +735,18 @@ impl BoardShape {
             BoardShape::Page => [0.26, 0.08, 0.08, 0.08],
             BoardShape::PageGroup => [0.16, 0.16, 0.08, 0.08],
             BoardShape::Milestone => [0.06, 0.2, 0.46, 0.08],
+            BoardShape::Lightbulb => [0.12, 0.2, 0.42, 0.2],
+            BoardShape::Heart => [0.2, 0.16, 0.36, 0.16],
+            BoardShape::Check => [0.72, 0.2, 0.06, 0.2],
+            BoardShape::Clock => [0.6, 0.18, 0.1, 0.18],
+            BoardShape::Target => [0.3, 0.3, 0.3, 0.3],
+            BoardShape::Calendar => [0.34, 0.08, 0.08, 0.08],
+            BoardShape::Mail => [0.56, 0.08, 0.06, 0.08],
+            BoardShape::Lock => [0.5, 0.12, 0.08, 0.12],
+            BoardShape::Trophy => [0.08, 0.26, 0.5, 0.26],
+            BoardShape::Gear => [0.3, 0.3, 0.3, 0.3],
+            BoardShape::Growth => [0.66, 0.06, 0.06, 0.36],
+            BoardShape::Pin => [0.08, 0.16, 0.5, 0.16],
         }
     }
 }

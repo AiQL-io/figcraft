@@ -33,21 +33,21 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "board.chart",
             "Chart",
-            "{kind? (column|bar|line|area|pie|donut|scatter|number|progress|ring; default column), cells? ([[text or number…]…] row by row: the first row names the columns, the first cell of each other row names it, the rest are its values as they should be written, \"$1.2M\" or \"45%\"; at most 200 rows × 9 columns; default an example), title?, stacked? (column, bar, area), labels? (values on the marks; default where they fit), legend? (default with several series), color? (the first series' colour: a board colour or 0–7), x?, y? (its top-left in the parent; default centred in the view), width?, height?, parent?, edit? (open its data; default false)} → {id, kind}  pie and donut show the first column of values, a slice per row. scatter takes the first column as numbers along the x axis. number shows each row's value in large type with its name and a note from the next column. progress and ring fill to each row's value out of the next column's, or of 100",
+            "{kind? (column|bar|line|area|pie|donut|scatter|number|progress|ring|timeline|steps|compare; default column), cells? ([[text or number…]…] row by row: the first row names the columns, the first cell of each other row names it, the rest are its values as they should be written, \"$1.2M\" or \"45%\"; at most 200 rows × 9 columns; default an example), title?, stacked? (column, bar, area), labels? (values on the marks; default where they fit), legend? (default with several series), color? (the first series' colour: a board colour or 0–7), x?, y? (its top-left in the parent; default centred in the view), width?, height?, parent?, edit? (open its data; default false)} → {id, kind}  pie and donut show the first column of values, a slice per row. scatter takes the first column as numbers along the x axis. number shows each row's value in large type with its name and a note from the next column. progress and ring fill to each row's value out of the next column's, or of 100. timeline takes a row per moment: when, what, a note. steps takes a row per step: its name, what happens. compare makes a card of each column with a line for each row (leave row names empty for a plain list)",
             true,
             chart_cmd
         ),
         spec!(
             "board.chartEdit",
             "Edit chart",
-            "{id? (default the selected chart), kind?, cells?, title?, stacked?, labels?, legend? (null for either: where it helps), color?} → {id, kind}  changes only what is given",
+            "{id? (default the selected chart), kind?, cells?, title?, stacked?, labels?, legend? (null for either: where it helps), color?, source? (where the app around the editor got the table)} → {id, kind}  changes only what is given",
             true,
             edit_cmd
         ),
         spec!(
             "board.chartData",
             "Chart data",
-            "{id? (default the selected chart)} → {id, kind, title, cells, stacked, labels, legend, color}",
+            "{id? (default the selected chart)} → {id, kind, title, cells, stacked, labels, legend, color, source}",
             false,
             data_cmd
         ),
@@ -73,8 +73,36 @@ pub fn example(kind: ChartKind) -> Vec<Vec<String>> {
         ChartKind::Number => &[&["", "Value", "Note"], &["Active customers", "1,284", "+12% this month"]],
         ChartKind::Progress => &[&["", "Done"], &["Research", "90%"], &["Design", "65%"], &["Launch", "30%"]],
         ChartKind::Ring => &[&["", "Done"], &["Budget", "72%"], &["Hiring", "45%"], &["Goals", "88%"]],
+        ChartKind::Timeline => &[
+            &["When", "What", "Note"],
+            &["January", "Kickoff", "The team and the plan"],
+            &["March", "First version", "Tried by ten customers"],
+            &["June", "Launch", "Open to everyone"],
+            &["September", "Review", "What we learned"],
+        ],
+        ChartKind::Steps => &[
+            &["Step", "What happens"],
+            &["Discover", "Talk to people and find the problem"],
+            &["Design", "Sketch answers and pick one"],
+            &["Build", "Make it small and working"],
+            &["Learn", "Measure and decide what is next"],
+        ],
+        ChartKind::Compare => &[
+            &["", "Option A", "Option B"],
+            &["Price", "$20 a month", "$35 a month"],
+            &["Setup", "One day", "Two weeks"],
+            &["Support", "Email", "Phone and email"],
+        ],
     };
     rows.iter().map(|r| r.iter().map(ToString::to_string).collect()).collect()
+}
+
+/// A board with nothing on it but a chart of `kind` with its example, for a picture of the kind.
+pub fn preview(kind: ChartKind) -> Option<(Document, NodeId)> {
+    let mut s = Session::new();
+    s.execute("file.newBoard", &json!({})).ok()?;
+    let made = s.execute("board.chart", &json!({"kind": kind.id(), "x": 0, "y": 0})).ok()?;
+    Some((s.doc().ok()?.clone(), id(&made, "id")?))
 }
 
 /// The chart layer `id` is.
@@ -96,13 +124,23 @@ pub fn colors(s: &Session) -> [Color; draw::COLORS] {
     std::array::from_fn(|i| look.as_ref().map_or(Color::BLACK, |l| l.color(Slot::Chart(i))))
 }
 
+/// The chart colours in the order of the board's swatches, each where the board colour it goes by is.
+pub fn swatches(s: &Session) -> [Color; draw::COLORS] {
+    let (colors, themed) = (colors(s), themed(s));
+    let at = |i: usize| if themed { i } else { crate::board_theme::CHART_COLORS.iter().position(|(b, _)| *b == i).unwrap_or(i) };
+    std::array::from_fn(|i| colors.get(at(i)).copied().unwrap_or(Color::BLACK))
+}
+
+fn themed(s: &Session) -> bool {
+    s.page().ok().and_then(|p| crate::board_theme::current(s.doc().ok()?, p)).is_some()
+}
+
 /// The chart colour a board colour stands for: the board's swatches name chart colours too.
 pub(crate) fn color_index(s: &Session, c: Color) -> Option<u8> {
     let same = |a: Color| a.with_alpha(1.0).to_rgba8() == c.with_alpha(1.0).to_rgba8();
     let i = crate::board_theme::swatches(s).iter().position(|b| same(*b)).or_else(|| BOARD_COLORS.iter().position(|(_, b)| same(*b)))?;
-    let themed = s.page().ok().and_then(|p| crate::board_theme::current(s.doc().ok()?, p)).is_some();
     // Without a theme chart colours have an order of their own.
-    let i = if themed { i } else { crate::board_theme::CHART_COLORS.iter().position(|(b, _)| *b == i)? };
+    let i = if themed(s) { i } else { crate::board_theme::CHART_COLORS.iter().position(|(b, _)| *b == i)? };
     u8::try_from(i).ok()
 }
 
@@ -115,6 +153,9 @@ fn change(cmd: &str, s: &Session, p: &Value, c: &mut Chart) -> Result<()> {
     }
     if let Some(t) = given("title") {
         c.title = t.as_str().ok_or_else(|| bad(cmd, "`title` is text"))?.to_string();
+    }
+    if let Some(t) = given("source") {
+        c.source = t.as_str().ok_or_else(|| bad(cmd, "`source` is text"))?.to_string();
     }
     if let Some(v) = given("cells") {
         c.cells = cells_of(v).ok_or_else(|| bad(cmd, "`cells` is a list of rows, each a list of texts or numbers"))?;
@@ -162,6 +203,40 @@ fn cells_of(v: &Value) -> Option<Vec<Vec<String>>> {
         _ => None,
     };
     v.as_array()?.iter().map(|r| r.as_array()?.iter().map(cell).collect()).collect()
+}
+
+/// Cells copied from a spreadsheet, to go into a chart's table: a row per line, a tab between cells,
+/// a cell holding a tab, a line break or a quote quoted. `None` for a text that is one cell.
+pub fn pasted_cells(text: &str) -> Option<Vec<Vec<String>>> {
+    let text = text.strip_suffix('\n').map_or(text, |t| t.strip_suffix('\r').unwrap_or(t));
+    if !text.contains(['\t', '\n', '\r']) {
+        return None;
+    }
+    let (mut rows, mut cell, mut quoted) = (vec![Vec::new()], String::new(), false);
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' if quoted && chars.next_if_eq(&'"').is_none() => quoted = false,
+            '"' if !quoted && cell.is_empty() => quoted = true,
+            '\t' | '\n' | '\r' if !quoted => {
+                if let Some(row) = rows.last_mut() {
+                    row.push(std::mem::take(&mut cell));
+                }
+                if c != '\t' {
+                    chars.next_if(|n| c == '\r' && *n == '\n');
+                    if rows.len() > CHART_MAX_ROWS {
+                        return Some(rows);
+                    }
+                    rows.push(Vec::new());
+                }
+            }
+            c => cell.push(c),
+        }
+    }
+    if let Some(row) = rows.last_mut() {
+        row.push(cell);
+    }
+    Some(rows)
 }
 
 fn chart_cmd(s: &mut Session, p: &Value) -> Result<Value> {
@@ -238,7 +313,7 @@ fn data_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let id = target("board.chartData", s, p)?;
     let c = chart_of(s.doc()?, id).cloned().unwrap_or_default();
     Ok(json!({
-        "id": id, "kind": c.kind.id(), "title": c.title, "cells": c.cells, "stacked": c.stacked, "labels": c.labels, "legend": c.legend, "color": c.color,
+        "id": id, "kind": c.kind.id(), "title": c.title, "cells": c.cells, "stacked": c.stacked, "labels": c.labels, "legend": c.legend, "color": c.color, "source": c.source,
     }))
 }
 
