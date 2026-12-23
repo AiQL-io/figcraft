@@ -146,6 +146,31 @@ pub fn preview(show: MapShow) -> Option<(Document, NodeId)> {
     Some((s.doc().ok()?.clone(), id(&made, "id")?))
 }
 
+/// The same with an example of a map of streets, those of a town made up for it.
+pub fn preview_streets() -> Option<(Document, NodeId)> {
+    let base = json!({
+        "credit": "FigCraft",
+        "layers": [
+            {"name": "ground", "paths": [[0, 0, 10000, 0, 0, 6400, -10000, 0]]},
+            {"name": "green", "paths": [[600, 500, 2300, 200, -300, 1500, -2100, -100], [6700, 4300, 2500, -300, 200, 1700, -2500, 100]]},
+            {"name": "water", "paths": [[0, 4300, 1800, -500, 1700, -900, 1500, -1500, 1300, -1400, 1000, 0, -1200, 1700, -1600, 1700, -1900, 1000, -2600, 800]]},
+            {"name": "minor", "paths": [
+                [3300, 0, -300, 2900], [4600, 0, -200, 1700], [0, 2500, 3300, 200], [7600, 0, 300, 3900], [8900, 0, 200, 3800],
+                [6400, 1000, 3600, 200], [5900, 2300, 4100, 200], [1300, 4700, 200, 1700], [2700, 4100, 300, 2300], [4300, 3500, 200, 2900],
+                [900, 5600, 5400, -300], [5700, 2700, 300, 3700]
+            ]},
+            {"name": "mid", "paths": [[0, 5300, 4000, -700, 6000, -900], [6300, 1200, 400, 5200]]},
+            {"name": "major", "paths": [[1900, 0, 1500, 2600, 1500, 1600, 1100, 2200], [0, 1600, 3000, 200, 4000, 1400, 3000, 200]]},
+        ],
+    });
+    let area = json!({"west": 0.0, "south": 0.0, "east": 0.1, "north": 0.064});
+    let places = json!([{"name": "", "lat": 0.045, "lon": 0.027}, {"name": "", "lat": 0.03, "lon": 0.07}]);
+    let mut s = Session::new();
+    s.execute("file.newBoard", &json!({})).ok()?;
+    let made = s.execute("board.map", &json!({"places": places, "area": area, "base": base, "x": 0, "y": 0})).ok()?;
+    Some((s.doc().ok()?.clone(), id(&made, "id")?))
+}
+
 /// What is drawn over the map's shapes on a card `w` × `h`.
 pub(crate) fn draw(m: &BoardMap, w: f64, h: f64, measure: Measure) -> Vec<Part> {
     draw::draw(m, w, h, measure)
