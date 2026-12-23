@@ -1,0 +1,108 @@
+# The programs AiQL Platform runs its boards with, from this fork: the web editor, the co-editing server and the
+# command line program. Started by hand with a tag to make; the release stays a draft until a person publishes it.
+name: Platform release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The tag to make, such as v0.21.0-aiql.1"
+        required: true
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: 0
+  # The commit release.yml pins
+  CRAFT_FONTS_REF: 24784f1552471dad877558495d2f3acfc50430c5
+  # Fonts of the board themes, inside the web editor: a browser has none of them
+  FIGCRAFT_WEB_FONTS: "Merriweather,Open Sans,Montserrat,Lato,Playfair Display,Poppins,Nunito Sans,Roboto"
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-24.04, targets: "", arch: x86_64, kind: linux }
+          - { os: ubuntu-24.04-arm, targets: "", arch: aarch64, kind: linux }
+          - { os: macos-15, targets: "aarch64-apple-darwin,x86_64-apple-darwin", arch: universal, kind: macos }
+          - { os: ubuntu-24.04, targets: wasm32-unknown-unknown, arch: wasm, kind: web }
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is this version's
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          [[ "$TAG" =~ ^v${version//./\\.}-aiql\.[0-9]+$ ]] || { echo "::error::$TAG is not v$version-aiql.<number>"; exit 1; }
+          echo "V=${TAG#v}" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+      - name: Fonts
+        run: |
+          git init -q ../craft-fonts
+          git -C ../craft-fonts fetch -q --depth 1 https://github.com/storytold/craft-fonts "$CRAFT_FONTS_REF"
+          git -C ../craft-fonts checkout -q FETCH_HEAD
+      - name: Linux programs
+        if: matrix.kind == 'linux'
+        run: |
+          cargo build --release --locked -p figcraft-server -p figcraft-cli
+          strip target/release/figcraft-server target/release/figcraft-cli
+          server="figcraft-server-$V-linux-${{ matrix.arch }}"
+          cli="figcraft-$V-linux-${{ matrix.arch }}"
+          mkdir -p "$server" "$cli/bin"
+          cp target/release/figcraft-server LICENSE-MIT LICENSE-APACHE NOTICE FORK.md "$server/"
+          cp target/release/figcraft-cli "$cli/bin/"
+          cp LICENSE-MIT LICENSE-APACHE NOTICE FORK.md "$cli/"
+          "$server/figcraft-server" --version
+          "$cli/bin/figcraft-cli" --version
+          tar czf "$server.tar.gz" "$server"
+          tar czf "$cli.tar.gz" "$cli"
+      - name: macOS command line (universal)
+        if: matrix.kind == 'macos'
+        run: |
+          cargo build --release --locked -p figcraft-cli --target aarch64-apple-darwin
+          cargo build --release --locked -p figcraft-cli --target x86_64-apple-darwin
+          d="figcraft-cli-$V-macos-universal"
+          mkdir -p "$d"
+          lipo -create -output "$d/figcraft-cli" target/aarch64-apple-darwin/release/figcraft-cli target/x86_64-apple-darwin/release/figcraft-cli
+          "$d/figcraft-cli" --version
+          cp LICENSE-MIT LICENSE-APACHE NOTICE FORK.md "$d/"
+          zip -qr "$d.zip" "$d"
+      - name: Web editor
+        if: matrix.kind == 'web'
+        run: |
+          curl -sSfL https://github.com/trunk-rs/trunk/releases/download/v0.21.14/trunk-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
+          packaging/web/package.sh 2>&1 | tee build.log
+          ! grep "isn't embedded" build.log
+          made="$(find . -name 'figcraft-web-*.zip' -newer Cargo.toml | head -1)"
+          d="figcraft-web-$V"
+          mkdir stage && unzip -q "$made" -d stage && mv stage/figcraft-web-* "$d" && cp FORK.md "$d/"
+          find . -name 'figcraft-web-*.zip' -delete
+          zip -qr9 "$d.zip" "$d"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.kind }}-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            figcraft-*.tar.gz
+            figcraft-*.zip
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Release, as a draft (publishing it is a person's call)
+        run: |
+          sha256sum figcraft-*.tar.gz figcraft-*.zip > SHA256SUMS
+          cat SHA256SUMS
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "FigCraft $TAG for AiQL Platform" \
+            --notes "FigCraft with the changes FORK.md lists. AiQL Platform pins these files by checksum." \
+            figcraft-*.tar.gz figcraft-*.zip SHA256SUMS
