@@ -4,6 +4,13 @@ use figcraft_doc::{Chart, ChartKind};
 
 use super::read::{Read, Row, clean, snippet, word, wrong};
 
+/// The largest number drawn: sums of any beyond it could run out of range.
+const LARGEST: f64 = 1e15;
+
+fn number(s: &str) -> Option<f64> {
+    s.trim().parse::<f64>().ok().filter(|v| v.abs() <= LARGEST)
+}
+
 pub(super) fn pie(head: &str, rows: &[Row]) -> Read<Chart> {
     let mut chart = Chart { kind: ChartKind::Pie, cells: vec![vec![String::new(), String::new()]], ..Chart::default() };
     let mut last = 1;
@@ -16,7 +23,7 @@ pub(super) fn pie(head: &str, rows: &[Row]) -> Read<Chart> {
             "" | "showData" | "accTitle:" | "accDescr:" => {}
             "title" => chart.title = clean(rest),
             _ => {
-                let Some((name, value)) = s.rsplit_once(':').filter(|(_, v)| v.trim().parse::<f64>().is_ok_and(|v| v >= 0.0)) else {
+                let Some((name, value)) = s.rsplit_once(':').filter(|(_, v)| number(v).is_some_and(|v| v >= 0.0)) else {
                     return wrong(*n, format!("can't read {} (a slice is written like `\"Email\" : 40`)", snippet(s)));
                 };
                 chart.cells.push(vec![clean(name), value.trim().to_string()]);
@@ -84,7 +91,7 @@ pub(super) fn xy(head: &str, rows: &[Row]) -> Read<Chart> {
             }
             "bar" | "line" => {
                 let from = rest.find('[').unwrap_or(0);
-                let values = list(&rest[from..]).filter(|v| v.iter().all(|v| v.parse::<f64>().is_ok()));
+                let values = list(&rest[from..]).filter(|v| v.iter().all(|v| number(v).is_some()));
                 series.push((
                     first == "bar",
                     clean(&rest[..from]),

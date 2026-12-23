@@ -143,6 +143,8 @@ fn dynamic_labels() -> Vec<&'static str> {
     // Board shapes, stamps and code languages (the board tools' flyouts and the contextual bar).
     v.extend(figcraft_doc::BoardShape::every().map(|b| b.label()));
     v.extend(figcraft_doc::ChartKind::ALL.iter().map(|k| k.label()));
+    v.extend(figcraft_engine::board_diagram::KINDS.map(|k| k.1));
+    v.push(figcraft_engine::board_diagram::label(""));
     v.extend(figcraft_doc::ShapeSet::ALL.iter().map(|s| s.label()));
     v.extend(figcraft_doc::Stamp::ALL.iter().map(|b| b.label()));
     v.extend(figcraft_doc::Sticker::ALL.iter().map(|k| k.label()));

@@ -103,8 +103,8 @@ struct Pictures(HashMap<(bool, &'static str), Option<egui::TextureHandle>>);
 /// The picker's groups, each under its title.
 fn groups() -> [(&'static str, Vec<Offer>); 2] {
     [
-        ("Charts and infographics", ChartKind::ALL.into_iter().map(Offer::Chart).collect()),
-        ("Diagrams", board_diagram::KINDS.iter().map(|k| Offer::Diagram(k.0)).collect()),
+        (tr("Charts and infographics"), ChartKind::ALL.into_iter().map(Offer::Chart).collect()),
+        (tr("Diagrams"), board_diagram::KINDS.iter().map(|k| Offer::Diagram(k.0)).collect()),
     ]
 }
 
@@ -132,7 +132,7 @@ fn picker(app: &mut FigApp, ui: &mut Ui, anchor: Rect, bottom: f32, t: &Tokens) 
         let mut y = rect.min.y + PAD;
         for (title, offers) in &groups {
             let at = pos2(rect.min.x + PAD + 2.0, y + 8.0);
-            ui.painter().text(at, Align2::LEFT_CENTER, tr(title), semibold(12.0), t.menu_text);
+            ui.painter().text(at, Align2::LEFT_CENTER, *title, semibold(12.0), t.menu_text);
             y += TITLE_H;
             for (i, offer) in offers.iter().enumerate() {
                 let at = pos2(rect.min.x + PAD + (i % columns) as f32 * (CARD.x + GAP), y + (i / columns) as f32 * (CARD.y + GAP));

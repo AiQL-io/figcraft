@@ -112,6 +112,7 @@ fn what_cannot_be_drawn_is_refused_with_its_line() {
         ("gantt\n  A : a, 2026-02-31, 5d", "line 2"),
         ("mindmap\n  a\n  b", "line 3"),
         ("gitGraph\n  commit", "gitGraph"),
+        ("pie\n  \"a\" : 1e308", "line 2"),
     ] {
         let why = check(source).unwrap_err();
         assert!(why.contains(line), "{source:?}: {why}");
@@ -203,4 +204,45 @@ fn a_diagram_comes_back_from_undo_and_a_file_as_it_was() {
     let back: figcraft_doc::Node = serde_json::from_value(kept).unwrap();
     assert_eq!(back.board, s.doc().unwrap().node(d).unwrap().board);
     assert!(diagram_of(s.doc().unwrap(), d).unwrap().source.contains("subgraph"));
+}
+
+/// Text no command let in, as a file or another person's copy can hold it, is drawn (or says why
+/// not) however deep or long it is, in the small stack a browser gives.
+#[test]
+fn hostile_text_from_a_file_never_breaks_the_board() {
+    let deep = |head: &str, open: &str, n: usize| {
+        let body = (0..n).map(|i| format!("{}\n", open.replace('#', &i.to_string()))).collect::<String>();
+        format!("{head}\n{body}")
+    };
+    let closed = |head: &str, open: &str, shut: &str, n: usize| format!("{}x\n{}", deep(head, open, n), format!("{shut}\n").repeat(n));
+    let indented = |n: usize| (0..n).map(|i| format!("{}t{i}\n", " ".repeat(i + 1))).collect::<String>();
+    let dense = (0..399).map(|i| format!("n{} --> n{}\n", i % 40, (i * 7 + 3) % 40)).collect::<String>();
+    let texts = [
+        closed("flowchart TD", "subgraph g#", "end", 390),
+        closed("flowchart TD", "subgraph g#", "end", 3000),
+        closed("stateDiagram-v2", "state s# {", "}", 390),
+        closed("stateDiagram-v2", "state s# {", "}", 3000),
+        closed("sequenceDiagram\nA->>B: x", "loop l#", "end", 390),
+        format!("mindmap\n{}", indented(300)),
+        format!("mindmap\n root\n{}", "  a\n".repeat(390)),
+        format!("flowchart LR\n{dense}"),
+        format!("flowchart TD\n{}", "[(".repeat(20_000)),
+        format!("flowchart TD\nA{}", " --> A".repeat(5000)),
+        format!("gantt\nsection a\n t: a, 0001-01-01, 9999999999999d\n{}", "u: after a, 99999999d\n".repeat(200)),
+        "pie\n \"a\" : 1e308\n \"b\" : 1e308".into(),
+    ];
+    for text in texts {
+        let what: String = text.chars().take(40).collect();
+        let run = move || {
+            let mut s = board();
+            let d = diagram(&mut s, "flowchart TD\n  A");
+            let mut doc = s.doc().unwrap().clone();
+            let before = doc.clone();
+            doc.get_mut(d).unwrap().board = Some(figcraft_doc::BoardItem::Diagram(figcraft_doc::Diagram { source: text, color: 0 }.tidied()));
+            doc.mark_dirty([d]);
+            crate::normalize(&mut doc, &before);
+            assert!(!doc.node(d).unwrap().children.is_empty());
+        };
+        std::thread::Builder::new().stack_size(1 << 20).spawn(run).unwrap().join().unwrap_or_else(|_| panic!("{what}"));
+    }
 }
