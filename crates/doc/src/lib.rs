@@ -10,6 +10,7 @@
 
 pub mod anim;
 pub mod board;
+mod board_chart;
 mod board_code;
 mod board_mindmap;
 mod board_route;
@@ -45,6 +46,7 @@ pub mod vector_islands;
 pub mod vector_regions;
 
 pub use board::*;
+pub use board_chart::*;
 pub use board_code::*;
 pub use board_mindmap::{MIND_GAP_X, MIND_GAP_Y, MIND_MAX_DEPTH, MIND_MAX_NODES, MindBox, mind_layout, mind_layout_down};
 pub use board_route::{
@@ -1565,6 +1567,8 @@ fn remap_action(a: &mut proto::Action, map: &BTreeMap<NodeId, NodeId>) {
 
 #[cfg(test)]
 mod blur_tests;
+#[cfg(test)]
+mod board_chart_tests;
 #[cfg(test)]
 mod board_code_tests;
 #[cfg(test)]

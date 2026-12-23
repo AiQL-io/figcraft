@@ -177,6 +177,7 @@ pub fn normalize(doc: &mut Document, before: &Document) {
     // 4b. Table cells are as tall as their rows. Mind maps re-flow from their first nodes; then
     // board connectors follow the layers they join and their labels sit at their middles.
     crate::board_table::settle_cells(doc, &touched, &m);
+    crate::board_chart::settle(doc, before, &touched);
     board::settle_mind_maps(doc, before, &touched);
     touched.extend(doc.take_dirty());
     // Stickies dropped on one another stack up, and stacks keep their stickies in place.

@@ -128,6 +128,11 @@ pub fn owner_of_text(doc: &Document, text: NodeId) -> Option<NodeId> {
 
 /// Start typing in board object `id`'s text (all of it selected). False when it has none.
 pub fn edit_text(s: &mut Session, id: NodeId) -> Result<bool> {
+    if s.doc().is_ok_and(|d| crate::board_chart::chart_of(d, id).is_some()) {
+        // What a chart says is its table: the editor for that.
+        s.request_ui("board.chartEditor", json!({"id": id}));
+        return Ok(true);
+    }
     let Some(t) = s.doc().ok().and_then(|d| text_of(d, id)) else { return Ok(false) };
     textedit::begin(s, t, None, false)?;
     textedit::key(s, "SelectAll", false, false, false)?;

@@ -178,6 +178,10 @@ impl BoardTheme {
     fn line(&self, i: usize) -> Color {
         until(self.color(i), self.text, |c| c.contrast(self.page).min(c.contrast(self.surface)) >= LINE_CONTRAST)
     }
+    /// Colour `i` for the marks of a chart: the theme's own ones as they are, its gray as strong as a line.
+    fn mark(&self, i: usize) -> Color {
+        if i < self.colors.len() { self.color(i) } else { self.line(i) }
+    }
     fn weak(&self) -> Color {
         let ground = |c: Color| c.contrast(self.page).min(c.contrast(self.surface));
         until(self.text.lerp(self.page, 0.4), self.text, |c| ground(c) >= TEXT_CONTRAST)
@@ -206,9 +210,27 @@ const SECTION_BOARD_COLOR: [Option<usize>; 8] = [None, None, Some(2), Some(1), S
 const TEMPLATE_TINTS: [(Color, usize); 3] =
     [(Color::from_rgb8_const(0xEA, 0xF6, 0xE1), 6), (Color::from_rgb8_const(0xFC, 0xE8, 0xEF), 3), (Color::from_rgb8_const(0xE6, 0xF0, 0xFC), 5)];
 
+/// The colours of charts with no theme, in the order series take them: ones that stand out on white and
+/// from their neighbours for the colour blind too. Each with the board colour it goes by.
+pub(crate) const CHART_COLORS: [(usize, Color); 8] = [
+    (5, Color::from_rgb8_const(0x25, 0x7D, 0xE0)),
+    (1, Color::from_rgb8_const(0xF4, 0x72, 0x30)),
+    (6, Color::from_rgb8_const(0x00, 0xB8, 0x94)),
+    (0, Color::from_rgb8_const(0xF2, 0xA6, 0x00)),
+    (3, Color::from_rgb8_const(0xEE, 0x7F, 0xAC)),
+    (4, Color::from_rgb8_const(0x6A, 0x4C, 0xE2)),
+    (2, Color::from_rgb8_const(0xEC, 0x46, 0x47)),
+    (7, Color::from_rgb8_const(0x8A, 0x8F, 0x98)),
+];
+
+/// The better of white and `dark` on `c`.
+fn on(c: Color, dark: Color) -> Color {
+    if c.contrast(Color::WHITE) >= c.contrast(dark) { Color::WHITE } else { dark }
+}
+
 /// What a variable holds: a colour, a corner radius or a font.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Slot {
+pub(crate) enum Slot {
     Page,
     Surface,
     Card,
@@ -230,6 +252,9 @@ enum Slot {
     Section(usize),
     /// Template tint `i`.
     Tint(usize),
+    /// Chart colour `i`, and text on it.
+    Chart(usize),
+    OnChart(usize),
     NoteCorner,
     TableCorner,
     CardCorner,
@@ -255,7 +280,12 @@ impl Slot {
         ];
         let rest = [Self::NoteCorner, Self::TableCorner, Self::CardCorner, Self::SectionCorner, Self::Heading, Self::Body];
         let each = (0..BOARD_COLORS.len()).flat_map(|i| [Self::Note(i), Self::Shade(i), Self::On(i), Self::Soft(i)]);
-        one.into_iter().chain(each).chain((1..SECTION_COLORS.len()).map(Self::Section)).chain((0..TEMPLATE_TINTS.len()).map(Self::Tint)).chain(rest)
+        one.into_iter()
+            .chain(each)
+            .chain((1..SECTION_COLORS.len()).map(Self::Section))
+            .chain((0..TEMPLATE_TINTS.len()).map(Self::Tint))
+            .chain((0..CHART_COLORS.len()).flat_map(|i| [Self::Chart(i), Self::OnChart(i)]))
+            .chain(rest)
     }
 
     /// The variable's name; its id is this under the collection's.
@@ -279,6 +309,8 @@ impl Slot {
             Self::Soft(i) => named("weak text on color", i),
             Self::Section(i) => named("section", i),
             Self::Tint(i) => named("template section", i),
+            Self::Chart(i) => named("chart", i),
+            Self::OnChart(i) => named("text on chart", i),
             Self::NoteCorner => "corner/sticky".into(),
             Self::TableCorner => "corner/table".into(),
             Self::CardCorner => "corner/card".into(),
@@ -310,6 +342,8 @@ impl Slot {
             Self::Shade(i) => line_shade(tint(i)),
             Self::Section(i) => SECTION_COLORS.get(i).map_or(Color::WHITE, |c| c.0),
             Self::Tint(i) => TEMPLATE_TINTS.get(i).map_or(Color::WHITE, |c| c.0),
+            Self::Chart(i) => CHART_COLORS.get(i).map_or(INK, |c| c.1),
+            Self::OnChart(i) => on(CHART_COLORS.get(i).map_or(INK, |c| c.1), INK),
             Self::NoteCorner | Self::SectionCorner => return VariableValue::Number(2.0),
             Self::TableCorner => return VariableValue::Number(4.0),
             Self::CardCorner => return VariableValue::Number(8.0),
@@ -334,6 +368,8 @@ impl Slot {
             Self::Soft(i) => until(t.ink(i).lerp(t.color(i), 0.25), t.ink(i), |c| c.contrast(t.color(i)) >= TEXT_CONTRAST),
             Self::Section(i) => t.section(i),
             Self::Tint(i) => TEMPLATE_TINTS.get(i).map_or(t.surface, |c| t.tint(t.color(c.1))),
+            Self::Chart(i) => t.mark(i),
+            Self::OnChart(i) => on(t.mark(i), if t.is_dark() { t.page } else { t.text }),
             Self::NoteCorner => return VariableValue::Number(note),
             Self::TableCorner | Self::CardCorner | Self::SectionCorner => return VariableValue::Number(card),
             Self::Heading => return VariableValue::String(t.heading_font.into()),
@@ -424,7 +460,40 @@ fn theme_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let all: BTreeSet<NodeId> = doc.nodes().map(|n| n.id).collect();
     bind_layers(doc, &all, |_| true);
+    // Charts are laid out in the theme's fonts.
+    let charts = crate::board_chart::all(doc);
+    doc.mark_dirty(charts);
     Ok(json!({"theme": theme.map(|t| t.id)}))
+}
+
+/// The variables a file with a theme lacks, made by a version that had fewer.
+pub(crate) fn complete(doc: &mut Document) {
+    if doc.variables.collection_by_id(COLLECTION).is_some() && Slot::all().any(|s| doc.variables.variables.iter().all(|v| v.id != s.id())) {
+        add_variables(doc);
+    }
+}
+
+/// How a page looks, for what is made in the theme's look from the start.
+pub(crate) struct Look {
+    theme: Option<&'static BoardTheme>,
+    /// Whether the board has the theme's variables to follow.
+    bound: bool,
+}
+
+impl Look {
+    pub(crate) fn of(doc: &Document, page: NodeId) -> Self {
+        Self { theme: current(doc, page), bound: doc.variables.collection_by_id(COLLECTION).is_some() }
+    }
+    pub(crate) fn value(&self, slot: Slot) -> VariableValue {
+        self.theme.map_or_else(|| slot.plain(), |t| slot.themed(t))
+    }
+    pub(crate) fn color(&self, slot: Slot) -> Color {
+        if let VariableValue::Color(c) = self.value(slot) { c } else { Color::BLACK }
+    }
+    /// The variable what is made in `slot`'s look is bound to.
+    pub(crate) fn binding(&self, slot: Slot) -> Option<String> {
+        self.bound.then(|| slot.id())
+    }
 }
 
 /// The collection, its modes and its variables, each added where the file has none (an older
@@ -570,6 +639,8 @@ fn place_of(doc: &Document, id: NodeId) -> Option<Place> {
         Some(BoardItem::Table) => Some(Place::Table),
         Some(BoardItem::Link { .. } | BoardItem::Label { .. }) => Some(Place::Card),
         Some(BoardItem::MindNode { .. }) => Some(Place::Text),
+        // Its drawing is made in the theme's look.
+        Some(BoardItem::Chart(_)) => n.board.is_some().then_some(Place::Card),
         Some(_) => None,
         None => {
             let open = |i: &NodeId| doc.node(*i).is_some_and(|n| n.is_page() || matches!(n.kind, NodeKind::Section { .. }));
@@ -612,7 +683,7 @@ fn stroke_slot(place: Place, c: Rgba) -> Option<Slot> {
         Place::Line if is(crate::board::BRANCH) => Some(Slot::Branch),
         Place::Ink if is(INK) => Some(Slot::Text),
         Place::Note | Place::Line | Place::Ink => board_color_at(c, true).map(Slot::Shade),
-        Place::Table if is(TABLE_GRID) => Some(Slot::Edge),
+        Place::Table | Place::Card if is(TABLE_GRID) => Some(Slot::Edge),
         Place::Section if is(figcraft_doc::SECTION_BORDER.0) => Some(Slot::Border),
         _ => None,
     }
@@ -772,7 +843,7 @@ fn bind_corner(doc: &mut Document, id: NodeId) {
     let slot = match &n.board {
         Some(BoardItem::Sticky { .. }) => Slot::NoteCorner,
         Some(BoardItem::Table) => Slot::TableCorner,
-        Some(BoardItem::Link { .. }) => Slot::CardCorner,
+        Some(BoardItem::Link { .. } | BoardItem::Chart(_)) => Slot::CardCorner,
         None if matches!(n.kind, NodeKind::Section { .. }) => Slot::SectionCorner,
         _ => return,
     };

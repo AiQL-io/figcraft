@@ -857,7 +857,11 @@ fn enter_text(app: &mut FigApp) -> bool {
     let Some(id) = sel.first().copied() else { return false };
     // A board object (a sticky, a shape with text, a label): type in its text.
     match figcraft_engine::board::edit_text(&mut app.session, id) {
-        Ok(true) => return true,
+        Ok(true) => {
+            // A chart asks for its data's window.
+            app.handle_ui_requests();
+            return true;
+        }
         Ok(false) => {}
         Err(e) => {
             app.toast(e.to_string());

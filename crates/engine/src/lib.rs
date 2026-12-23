@@ -47,6 +47,7 @@ pub use automation::file_access;
 pub use automation::inspect;
 pub use automation::params;
 pub use boards::board;
+pub use boards::board_chart;
 pub use boards::board_grid;
 pub use boards::board_mermaid;
 pub use boards::board_table;
@@ -281,6 +282,8 @@ mod batch_undo_snapshot_tests;
 mod binding_lists_tests;
 #[cfg(test)]
 mod board_bend_tests;
+#[cfg(test)]
+mod board_chart_tests;
 #[cfg(test)]
 mod board_code_gutter_tests;
 #[cfg(test)]
