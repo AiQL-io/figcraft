@@ -458,7 +458,7 @@ pub(super) fn ends_now(doc: &Document, id: NodeId) -> Option<(Point, Point)> {
 }
 
 /// Connector `id`'s route as drawn, flattened to points on the page.
-fn route_page_points(doc: &Document, id: NodeId) -> Option<Vec<Point>> {
+pub(crate) fn route_page_points(doc: &Document, id: NodeId) -> Option<Vec<Point>> {
     let NodeKind::Vector { network } = &doc.node(id)?.kind else { return None };
     let w = doc.world_transform(id);
     let mut pts: Vec<Point> = Vec::new();
@@ -471,7 +471,7 @@ fn route_page_points(doc: &Document, id: NodeId) -> Option<Vec<Point>> {
 }
 
 /// The point `left` (from 0 to its length) along the line through `pts`.
-fn point_along(pts: &[Point], mut left: f64) -> Option<Point> {
+pub(crate) fn point_along(pts: &[Point], mut left: f64) -> Option<Point> {
     for s in pts.windows(2) {
         let (a, b) = (s[0], s[1]);
         let l = (b - a).hypot();

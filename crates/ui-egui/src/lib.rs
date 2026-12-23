@@ -217,6 +217,8 @@ mod drop_position_tests;
 #[cfg(test)]
 mod duplicate_paint_tests;
 #[cfg(test)]
+mod element_links_tests;
+#[cfg(test)]
 mod export_layout_ui_tests;
 #[cfg(test)]
 mod export_name_tests;
@@ -581,6 +583,7 @@ pub use canvas::board_fit;
 pub use canvas::board_mention;
 pub use canvas::comments;
 pub use canvas::cursors;
+pub use canvas::element_links;
 pub use canvas::frame_add;
 pub use canvas::frame_labels;
 pub use canvas::frame_stats;
@@ -960,6 +963,8 @@ pub struct UiState {
     /// on the right, the Design panel on the left, popovers beside it on its right.
     pub mirrored: bool,
     pub comments: comments::CommentUi,
+    /// The links on a board's elements.
+    pub links: element_links::LinkUi,
     /// The @mention picker while typing in board text.
     pub board_mention: board_mention::BoardMentionPick,
     pub versions: versions::VersionUi,
@@ -1168,6 +1173,7 @@ impl Default for UiState {
             narrow: false,
             mirrored: false,
             comments: comments::CommentUi::default(),
+            links: element_links::LinkUi::default(),
             board_mention: board_mention::BoardMentionPick::default(),
             versions: versions::VersionUi::default(),
             branch_review: None,

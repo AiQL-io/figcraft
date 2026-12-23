@@ -874,6 +874,17 @@ pub fn popups(app: &mut FigApp, ctx: &egui::Context) {
                 {
                     entries.insert(at + 1, (label, "section.toggleContents"));
                 }
+                // One element of a board takes a link, and can lose the one it has.
+                if let Some(linked) = crate::element_links::on_selection(app)
+                    && let Some(at) = entries.iter().position(|e| e.1 == "arrange.front")
+                {
+                    let mut links = vec![(if linked { tr("Edit link…") } else { tr("Add link…") }, "board.elementLinkEdit")];
+                    if linked {
+                        links.push((tr("Remove link"), "board.elementLinkRemove"));
+                    }
+                    links.push(("-", ""));
+                    entries.splice(at..at, links);
+                }
                 if let Some(entry) = convert
                     && let Some(at) = entries.iter().position(|e| e.1 == "object.wrapInSection")
                 {

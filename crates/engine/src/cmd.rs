@@ -148,6 +148,7 @@ fn registry() -> &'static Registry {
         list.extend(crate::board_chart::specs());
         list.extend(crate::board_diagram::specs());
         list.extend(crate::board_map::specs());
+        list.extend(crate::element_link::specs());
         list.extend(crate::board_table::specs());
         list.extend(crate::board_templates::specs());
         list.extend(crate::board_theme::specs());

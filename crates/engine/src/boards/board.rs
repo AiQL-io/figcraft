@@ -46,7 +46,7 @@ pub(crate) use connectors::end_handle_at;
 pub use connectors::{END_HANDLE_PX, selected_connector_ends};
 use connectors::{connector_cmd, reattach};
 pub use derived::{cuts_text, route};
-pub(crate) use derived::{refit_after_layout, settle_routes, settle_stamps, settle_text, shape_widths};
+pub(crate) use derived::{point_along, refit_after_layout, route_page_points, settle_routes, settle_stamps, settle_text, shape_widths};
 pub use emote::{EMOTE_GAP, EMOTE_SECS, Emote, EmoteBurst};
 pub(crate) use emote::{record as record_emote, session_emote_cmd};
 pub(crate) use figcraft_doc::stamp_target;

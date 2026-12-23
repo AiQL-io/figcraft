@@ -444,6 +444,8 @@ fn paste_layers(s: &mut Session, parent: NodeId, at: Option<(f64, f64)>, as_vari
     let originals: Vec<(NodeId, figcraft_doc::BoardItem)> =
         clip.nodes.iter().flat_map(|(_, nodes)| nodes).filter_map(|n| Some((*all.get(&n.id)?, n.board.clone()?))).collect();
     crate::board::rejoin(doc, &originals, &all, !copy_local);
+    let links = clip.nodes.iter().flat_map(|(_, nodes)| nodes).filter_map(|n| Some((*all.get(&n.id)?, figcraft_doc::link_of(n)?)));
+    figcraft_doc::relink(doc, &links.collect::<Vec<_>>(), &all, !copy_local);
     if let Some(src) = foreign {
         if clip.source_doc == 0 {
             crate::library::retain_design_mains(doc, src, &mut all)?;

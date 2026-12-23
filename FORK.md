@@ -15,6 +15,8 @@ What is different:
 - **Icon shapes** (`board.shape`): a light bulb, a clock, a target and nine others.
 - **Files managed by the page** (`?files=host`, `packaging/web/README.md`): inside a page that keeps the files, the
   editor offers no file, sharing or help-page commands of its own.
+- **Links on elements** (`board.elementLink`): any element takes a link to an address, or to another element or page of the
+  board, shown as a small dot beside it that pulses.
 - Fixes: sections keep a board's own look when the app is dark, and the web version offers Share only where it has a server to
   publish to.
 
