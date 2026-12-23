@@ -12,6 +12,8 @@ use crate::i18n::tr;
 use crate::theme::Tokens;
 use crate::{FigApp, a11y, widgets};
 
+pub(crate) mod colors;
+
 /// The window's width when it opens, and the narrowest it gets.
 const WIDTH: (f32, f32) = (440.0, 340.0);
 const TEXT_H: f32 = 320.0;
@@ -85,7 +87,13 @@ pub fn show(app: &mut FigApp, ctx: &Context) {
     let window = floating(tr("Diagram text"), ctx).id(Id::unique(("diagram_text", d.id))).open(&mut open).default_pos(at);
     window.resizable([true, false]).default_width(WIDTH.0).min_width(WIDTH.1).show(ctx, |ui| {
         egui::ScrollArea::vertical().max_height(TEXT_H).min_scrolled_height(TEXT_H).show(ui, |ui| {
-            let field = egui::TextEdit::multiline(&mut d.text).id(field_id()).font(FontId::monospace(12.0)).lock_focus(false);
+            // "line 3: …" says which line it is about.
+            let wrong = d.wrong.as_deref().and_then(|w| w.strip_prefix("line ")?.split(':').next()?.parse().ok());
+            let mut colored = |ui: &egui::Ui, text: &dyn egui::TextBuffer, wrap: f32| {
+                let job = colors::job(text.as_str(), wrong, &t, wrap);
+                ui.fonts_mut(|f| f.layout_job(job))
+            };
+            let field = egui::TextEdit::multiline(&mut d.text).layouter(&mut colored).id(field_id()).font(FontId::monospace(12.0)).lock_focus(false);
             let resp = ui.add(field.desired_rows(16).desired_width(f32::INFINITY).char_limit(figcraft_doc::DIAGRAM_MAX_SOURCE / 4));
             a11y::label(&resp, tr("Diagram text"));
             if std::mem::take(&mut d.grab) {
