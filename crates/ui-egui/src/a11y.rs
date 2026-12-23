@@ -1225,6 +1225,12 @@ fn board_object(doc: &figcraft_doc::Document, id: figcraft_doc::NodeId, n: &figc
             let kind = tr(figcraft_engine::board_diagram::kind_label(&d.source));
             return Some((Role::Group, kind, kind.to_string(), d.source.clone()));
         }
+        (Some(BoardItem::Map(m)), _) => {
+            // Its places, as they are typed.
+            let name = if m.title.is_empty() { tr(m.show.label()).to_string() } else { m.title.clone() };
+            let places = figcraft_engine::board_map::text_of(m).replace('\n', "; ");
+            return Some((Role::Group, tr(m.show.label()), name, places));
+        }
         (Some(BoardItem::Connector(c)), _) => {
             let end = |e: &End| match e {
                 End::Node { node, .. } if !is_shown(doc, *node) || shown_bounds(doc, *node).is_none() => tr("a hidden object").to_string(),

@@ -1,12 +1,12 @@
-//! Boards in the UI, continued: the toolbar's charts and diagrams picker, a popover with a picture
-//! of each kind (a click places it as an example and opens its data or text), and a chart's part of
-//! the bar over the selection.
+//! Boards in the UI, continued: the toolbar's charts, diagrams and maps picker, a popover with a picture
+//! of each kind (a click places it as an example and opens its data or text), and a chart's and a
+//! map's part of the bar over the selection.
 
 use std::collections::HashMap;
 
 use egui::{Align2, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use figcraft_doc::{ChartKind, Document, NodeId};
-use figcraft_engine::{board_chart, board_diagram};
+use figcraft_doc::{ChartKind, Document, MapShow, NodeId};
+use figcraft_engine::{board_chart, board_diagram, board_map};
 use serde_json::json;
 
 use crate::FigApp;
@@ -29,7 +29,7 @@ const TITLE_H: f32 = 26.0;
 pub(crate) fn button(app: &mut FigApp, ui: &mut Ui, at: Pos2, top: f32, t: &Tokens) {
     let r = Rect::from_min_size(pos2(at.x, at.y - 16.0), vec2(32.0, 32.0));
     let open = app.ui.tool_flyout == Some(KEY);
-    let resp = tool_cell(ui, t, r, KEY, Icon::Chart, open, tr("Charts and diagrams"));
+    let resp = tool_cell(ui, t, r, KEY, Icon::Chart, open, tr("Charts, diagrams and maps"));
     if open {
         a11y::popup(&mut app.ui.nav, resp.id, area_id());
     }
@@ -50,6 +50,7 @@ fn area_id() -> egui::Id {
 enum Offer {
     Chart(ChartKind),
     Diagram(&'static str),
+    Map(MapShow),
 }
 
 impl Offer {
@@ -57,14 +58,16 @@ impl Offer {
         match self {
             Offer::Chart(k) => k.label(),
             Offer::Diagram(k) => board_diagram::label(k),
+            Offer::Map(k) => k.label(),
         }
     }
 
     /// Its picture's key.
-    fn key(self) -> (bool, &'static str) {
+    fn key(self) -> (u8, &'static str) {
         match self {
-            Offer::Chart(k) => (false, k.id()),
-            Offer::Diagram(k) => (true, k),
+            Offer::Chart(k) => (0, k.id()),
+            Offer::Diagram(k) => (1, k),
+            Offer::Map(k) => (2, k.id()),
         }
     }
 
@@ -72,15 +75,16 @@ impl Offer {
         match self {
             Offer::Chart(k) => board_chart::preview(k),
             Offer::Diagram(k) => board_diagram::preview(k),
+            Offer::Map(k) => board_map::preview(k),
         }
     }
 
     fn place(self, app: &mut FigApp) {
-        let (command, kind) = match self {
-            Offer::Chart(k) => ("board.chart", k.id()),
-            Offer::Diagram(k) => ("board.diagram", k),
+        match self {
+            Offer::Chart(k) => app.run("board.chart", json!({"kind": k.id(), "edit": true})),
+            Offer::Diagram(k) => app.run("board.diagram", json!({"kind": k, "edit": true})),
+            Offer::Map(k) => app.run("board.map", json!({"show": k.id(), "edit": true})),
         };
-        app.run(command, json!({"kind": kind, "edit": true}));
     }
 }
 
@@ -98,13 +102,14 @@ fn picture(ctx: &egui::Context, offer: Offer) -> Option<egui::TextureHandle> {
 
 /// The pictures, drawn the first time the picker opens.
 #[derive(Clone, Default)]
-struct Pictures(HashMap<(bool, &'static str), Option<egui::TextureHandle>>);
+struct Pictures(HashMap<(u8, &'static str), Option<egui::TextureHandle>>);
 
 /// The picker's groups, each under its title.
-fn groups() -> [(&'static str, Vec<Offer>); 2] {
+fn groups() -> [(&'static str, Vec<Offer>); 3] {
     [
         (tr("Charts and infographics"), ChartKind::ALL.into_iter().map(Offer::Chart).collect()),
         (tr("Diagrams"), board_diagram::KINDS.iter().map(|k| Offer::Diagram(k.0)).collect()),
+        (tr("Maps"), MapShow::ALL.into_iter().map(Offer::Map).collect()),
     ]
 }
 
@@ -197,6 +202,46 @@ pub(crate) fn chart_part(app: &mut FigApp, ui: &mut Ui, (id, kind): (NodeId, Cha
     let x = crate::board_bar::divider(at.x + KIND_W);
     if edit_button(ui, pos2(x, at.y), "bb_chart_data", tr("Edit data"), t) {
         crate::chart_data::request(app, &json!({"id": id}));
+    }
+}
+
+/// The width of a map's part of the bar: what it shows, where unless it is of streets, its places.
+pub(crate) fn map_part_w(streets: bool) -> f32 {
+    KIND_W + 32.0 + if streets { 8.0 } else { AREA_W + 16.0 } + crate::board_bar::OPEN_W
+}
+
+const AREA_W: f32 = 72.0;
+
+/// A map's part of the bar over the selection from `x`.
+pub(crate) fn map_part(app: &mut FigApp, ui: &mut Ui, (id, show, streets): (NodeId, MapShow, bool), at: Pos2, t: &Tokens) {
+    let (tip, name, wide) = (tr("Map type"), tr(show.label()), KIND_W + 32.0);
+    let resp = crate::board_bar::menu_button(ui, (at, wide), "bb_map_show", (tip, &format!("{tip} {name}")), name, t);
+    crate::right::menu_popup(&resp).show(|ui| {
+        // Streets have no countries to colour.
+        for k in MapShow::ALL.into_iter().filter(|k| !streets || *k != MapShow::Countries) {
+            if crate::right::menu_check(ui, k == show, tr(k.label()), "") {
+                app.run("board.mapEdit", json!({"id": id, "show": k.id()}));
+                ui.close();
+            }
+        }
+    });
+    let mut x = crate::board_bar::divider(at.x + wide);
+    if !streets {
+        let area = tr("Area");
+        let resp = crate::board_bar::menu_button(ui, (pos2(x, at.y), AREA_W), "bb_map_area", (area, area), area, t);
+        crate::right::menu_popup(&resp).show(|ui| {
+            let fit = std::iter::once((tr("Fit the places"), json!(null)));
+            for (label, area) in fit.chain(board_map::areas().map(|a| (tr(a), json!(a)))) {
+                if crate::right::menu_check(ui, false, label, "") {
+                    app.run("board.mapEdit", json!({"id": id, "area": area}));
+                    ui.close();
+                }
+            }
+        });
+        x = crate::board_bar::divider(x + AREA_W);
+    }
+    if edit_button(ui, pos2(x, at.y), "bb_map_places", tr("Edit places"), t) {
+        crate::diagram_text::request(app, &json!({"id": id}));
     }
 }
 

@@ -50,6 +50,7 @@ pub use boards::board;
 pub use boards::board_chart;
 pub use boards::board_diagram;
 pub use boards::board_grid;
+pub use boards::board_map;
 pub use boards::board_mermaid;
 pub use boards::board_table;
 pub use boards::board_templates;
@@ -313,6 +314,8 @@ mod board_ink_pens_tests;
 mod board_library_sticker_tests;
 #[cfg(test)]
 mod board_link_tests;
+#[cfg(test)]
+mod board_map_tests;
 #[cfg(test)]
 mod board_mention_tests;
 #[cfg(test)]

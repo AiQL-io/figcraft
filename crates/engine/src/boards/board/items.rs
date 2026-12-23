@@ -137,6 +137,10 @@ pub fn edit_text(s: &mut Session, id: NodeId) -> Result<bool> {
         s.request_ui("board.diagramEditor", json!({"id": id}));
         return Ok(true);
     }
+    if s.doc().is_ok_and(|d| crate::board_map::map_of(d, id).is_some()) {
+        s.request_ui("board.mapEditor", json!({"id": id}));
+        return Ok(true);
+    }
     let Some(t) = s.doc().ok().and_then(|d| text_of(d, id)) else { return Ok(false) };
     textedit::begin(s, t, None, false)?;
     textedit::key(s, "SelectAll", false, false, false)?;

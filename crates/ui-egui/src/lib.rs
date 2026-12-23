@@ -137,6 +137,8 @@ mod board_charts_tests;
 #[cfg(test)]
 mod board_diagrams_tests;
 #[cfg(test)]
+mod board_maps_tests;
+#[cfg(test)]
 mod board_reading_order_tests;
 #[cfg(test)]
 mod bool_menu_icon_tests;

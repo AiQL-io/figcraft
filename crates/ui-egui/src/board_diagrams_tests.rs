@@ -61,6 +61,9 @@ fn the_picker_offers_every_kind_of_diagram_and_opens_its_text() {
     for (_, label, _) in KINDS {
         assert!(has_text(&shapes, label), "{label} in the picker");
     }
+    for show in figcraft_doc::MapShow::ALL {
+        assert!(has_text(&shapes, show.label()), "{show:?} in the picker");
+    }
     click(&mut u, text_center(&shapes, "State diagram"));
     assert_eq!(u.app.ui.tool_flyout, None);
     assert!(diagram(&u).1.starts_with("stateDiagram"));

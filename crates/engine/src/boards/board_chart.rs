@@ -122,7 +122,7 @@ pub fn chart_of(doc: &Document, id: NodeId) -> Option<&Chart> {
 
 /// Whether `item` is drawn here from what it keeps.
 fn is_drawing(item: &BoardItem) -> bool {
-    matches!(item, BoardItem::Chart(_) | BoardItem::Diagram(_))
+    matches!(item, BoardItem::Chart(_) | BoardItem::Diagram(_) | BoardItem::Map(_))
 }
 
 /// The chart or diagram `id` is or is part of.
@@ -436,7 +436,7 @@ fn rounded(path: &BezPath) -> BezPath {
         .collect()
 }
 
-fn slot(ink: Ink) -> Slot {
+pub(crate) fn slot(ink: Ink) -> Slot {
     match ink {
         Ink::Text => Slot::Text,
         Ink::Weak => Slot::Weak,
@@ -462,12 +462,16 @@ fn lettering(look: &Look, text: &str, set: Type) -> TextData {
 }
 
 fn paint(n: &mut Node, look: &Look, ink: Ink, alpha: f32, fills: bool) {
-    let mut paint = Paint::solid(look.color(slot(ink)));
+    paint_slot(n, look, slot(ink), alpha, fills);
+}
+
+pub(crate) fn paint_slot(n: &mut Node, look: &Look, slot: Slot, alpha: f32, fills: bool) {
+    let mut paint = Paint::solid(look.color(slot));
     // Its own opacity, which a theme's colour leaves as it is.
     paint.opacity *= alpha;
     let (list, key) = if fills { (&mut n.fills, "fills/0/color") } else { (&mut n.strokes, "strokes/0/color") };
     *list = vec![paint];
-    if let Some(id) = look.binding(slot(ink)) {
+    if let Some(id) = look.binding(slot) {
         n.bound.insert(key.into(), id);
     }
 }
@@ -546,12 +550,18 @@ fn redraw(doc: &mut Document, id: NodeId) {
     let parts = match &item {
         BoardItem::Chart(chart) => draw(chart, size.0, size.1, &measure),
         BoardItem::Diagram(d) => crate::board_diagram::draw(d, size.0, size.1, &measure),
+        BoardItem::Map(m) => crate::board_map::draw(m, size.0, size.1, &measure),
         _ => return,
     };
-    let (texts, shapes): (Vec<Part>, Vec<Part>) = parts.into_iter().partition(|p| matches!(p, Part::Text { .. }));
+    // A map's own shapes lie under its marks.
+    let mut drawn = if let BoardItem::Map(m) = &item { crate::board_map::settle_layers(doc, id, m, size, &look) } else { Vec::new() };
+    let map = matches!(item, BoardItem::Map(_));
+    // What a map writes is covered by what comes after it.
+    let (texts, shapes): (Vec<Part>, Vec<Part>) = parts.into_iter().partition(|p| !map && matches!(p, Part::Text { .. }));
     let wanted: Vec<Node> = shapes.into_iter().chain(texts).map(|p| layer(&look, p, size)).collect();
     let mut have = doc.node(id).map(|n| n.children.clone()).unwrap_or_default();
-    let mut drawn = Vec::with_capacity(wanted.len());
+    have.retain(|c| !drawn.contains(c));
+    drawn.reserve(wanted.len());
     for want in wanted {
         let same = |c: &NodeId| doc.node(*c).is_some_and(|n| discriminant(&n.kind) == discriminant(&want.kind) && n.board.is_none());
         let Some(at) = have.iter().position(same) else {

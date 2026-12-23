@@ -80,6 +80,9 @@ fn unmapped(item: &BoardItem) -> Option<(&'static str, &'static str)> {
         BoardItem::Stack { .. } => ("sticky stack", "a plain frame holding its stickies"),
         BoardItem::Chart(_) => ("chart", "a plain frame holding its drawing"),
         BoardItem::Diagram(_) => ("diagram", "a plain frame holding its drawing"),
+        BoardItem::Map(_) => ("map", "a plain frame holding its drawing"),
+        // Said of the map it is in.
+        BoardItem::MapLayer { .. } => return None,
         BoardItem::StackCount => ("sticky stack count", "a plain layer"),
     })
 }

@@ -567,6 +567,7 @@ fn is_obstacle(b: Option<&BoardItem>) -> bool {
                 | BoardItem::Table
                 | BoardItem::Chart(_)
                 | BoardItem::Diagram(_)
+                | BoardItem::Map(_)
         )
     )
 }

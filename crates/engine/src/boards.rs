@@ -2,6 +2,7 @@ pub mod board;
 pub mod board_chart;
 pub mod board_diagram;
 pub mod board_grid;
+pub mod board_map;
 pub mod board_mermaid;
 pub mod board_table;
 pub mod board_templates;

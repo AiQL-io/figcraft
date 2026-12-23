@@ -20,6 +20,7 @@
 //!   with a synthetic design system used by 2,000 instances
 
 mod docs_check;
+mod geography;
 mod icon;
 mod layers;
 
@@ -51,11 +52,14 @@ fn main() -> ExitCode {
         "parity" => parity(),
         "version" => version(args.get(1).map(String::as_str), args.get(2).map(String::as_str)),
         "icon" => icon::generate(&root()),
+        "geography" => args.get(1).zip(args.get(2)).is_some_and(|(countries, cities)| geography::pack(&root(), countries, cities)),
         "wasm" => wasm(),
         "plugins" => plugins(),
         "bench" => bench(args.get(1).map_or("1000,10000,50000", String::as_str)),
         _ => {
-            eprintln!("tasks: ci, test, i18n-report, layers, assets, docs, parity, version [set X.Y.Z], icon, wasm, plugins, bench [SIZES]");
+            eprintln!(
+                "tasks: ci, test, i18n-report, layers, assets, docs, parity, version [set X.Y.Z], icon, geography COUNTRIES CITIES, wasm, plugins, bench [SIZES]"
+            );
             task == "help"
         }
     };
