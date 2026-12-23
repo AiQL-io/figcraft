@@ -49,6 +49,10 @@
 //!   page. A host that knows what the page is answers through `window.figcraft` with the command
 //!   `board.elementLinkAbout` (`{ url, title?, text?, site?, failed? }`); the editor never reads
 //!   the address itself. Without an answer the card shows the address alone.
+//! - `figcraft:pick` (to the host): `{ what }`, one of the things the host says it places on
+//!   boards itself ([`crate::query::offers`], `?offers=chart,streetMap`), chosen in the board
+//!   toolbar's charts and maps picker or the bar over a map of streets. The host shows its own
+//!   window and places it through the control channel. It goes over [`Channel`] too.
 //!
 //! In host mode the app starts with no document (the home screen) and the host sends the file to
 //! edit; `?author=` names the user for comments and board notes.
@@ -201,6 +205,11 @@ impl Bridge {
         };
         if let Some(answer) = answer {
             self.post_published(&answer);
+        }
+        if let Some(what) = fig.ui.host_pick.take()
+            && let Err(e) = self.channel.post("pick", &[("what", what.id().into())])
+        {
+            log::error!("couldn't ask the host for its {}: {e}", what.id());
         }
         let expired = self.saves.borrow_mut().expire(now_ms);
         if let Some(save) = expired {

@@ -6,12 +6,12 @@ use std::collections::HashMap;
 
 use egui::{Align2, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use figcraft_doc::{ChartKind, Document, MapShow, NodeId};
-use figcraft_engine::{board_chart, board_diagram, board_map};
+use figcraft_engine::{Session, board_chart, board_diagram, board_map};
 use serde_json::json;
 
 use crate::FigApp;
 use crate::a11y;
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_noop};
 use crate::icons::Icon;
 use crate::theme::{Tokens, regular, semibold};
 use crate::toolbar::tool_cell;
@@ -45,12 +45,56 @@ fn area_id() -> egui::Id {
     egui::Id::unique("board_charts_area")
 }
 
+/// Something a page that hosts the app places on a board with a window of its own, from what only
+/// the page has. The picker offers those the host says it has (`app.ui.host_offers`); choosing one
+/// asks the host for it (`app.ui.host_pick`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HostOffer {
+    /// A chart of the host's own data.
+    Chart,
+    /// A map of streets, or other streets for the selected map.
+    StreetMap,
+}
+
+impl HostOffer {
+    pub const ALL: [HostOffer; 2] = [HostOffer::Chart, HostOffer::StreetMap];
+
+    /// Its name between the host and the app.
+    pub fn id(self) -> &'static str {
+        match self {
+            HostOffer::Chart => "chart",
+            HostOffer::StreetMap => "streetMap",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            HostOffer::Chart => tr_noop("Chart from analysis"),
+            HostOffer::StreetMap => tr_noop("Street map"),
+        }
+    }
+
+    fn preview(self) -> Option<(Document, NodeId)> {
+        match self {
+            HostOffer::Chart => {
+                let cells = json!([["", "A", "B"], ["Q1", 4, 3], ["Q2", 6, 4], ["Q3", 5, 6], ["Q4", 8, 7]]);
+                let mut s = Session::new();
+                s.execute("file.newBoard", &json!({})).ok()?;
+                let made = s.execute("board.chart", &json!({"kind": "column", "cells": cells, "x": 0, "y": 0})).ok()?;
+                Some((s.doc().ok()?.clone(), figcraft_engine::params::id_of(&made["id"])?))
+            }
+            HostOffer::StreetMap => board_map::preview_streets(),
+        }
+    }
+}
+
 /// Something the picker offers.
 #[derive(Clone, Copy)]
 enum Offer {
     Chart(ChartKind),
     Diagram(&'static str),
     Map(MapShow),
+    Host(HostOffer),
 }
 
 impl Offer {
@@ -59,6 +103,7 @@ impl Offer {
             Offer::Chart(k) => k.label(),
             Offer::Diagram(k) => board_diagram::label(k),
             Offer::Map(k) => k.label(),
+            Offer::Host(k) => k.label(),
         }
     }
 
@@ -68,6 +113,7 @@ impl Offer {
             Offer::Chart(k) => (0, k.id()),
             Offer::Diagram(k) => (1, k),
             Offer::Map(k) => (2, k.id()),
+            Offer::Host(k) => (3, k.id()),
         }
     }
 
@@ -76,6 +122,7 @@ impl Offer {
             Offer::Chart(k) => board_chart::preview(k),
             Offer::Diagram(k) => board_diagram::preview(k),
             Offer::Map(k) => board_map::preview(k),
+            Offer::Host(k) => k.preview(),
         }
     }
 
@@ -84,6 +131,10 @@ impl Offer {
             Offer::Chart(k) => app.run("board.chart", json!({"kind": k.id(), "edit": true})),
             Offer::Diagram(k) => app.run("board.diagram", json!({"kind": k, "edit": true})),
             Offer::Map(k) => app.run("board.map", json!({"show": k.id(), "edit": true})),
+            Offer::Host(k) => {
+                app.ui.host_pick = Some(k);
+                None
+            }
         };
         if let Some(id) = made.and_then(|m| figcraft_engine::params::id_of(&m["id"])) {
             show(app, id);
@@ -123,12 +174,13 @@ fn picture(ctx: &egui::Context, offer: Offer) -> Option<egui::TextureHandle> {
 #[derive(Clone, Default)]
 struct Pictures(HashMap<(u8, &'static str), Option<egui::TextureHandle>>);
 
-/// The picker's groups, each under its title.
-fn groups() -> [(&'static str, Vec<Offer>); 3] {
+/// The picker's groups, each under its title, the host's own at the end of theirs.
+fn groups(host: &[HostOffer]) -> [(&'static str, Vec<Offer>); 3] {
+    let hosts = |k: HostOffer| host.contains(&k).then_some(Offer::Host(k));
     [
-        (tr("Charts and infographics"), ChartKind::ALL.into_iter().map(Offer::Chart).collect()),
+        (tr("Charts and infographics"), ChartKind::ALL.into_iter().map(Offer::Chart).chain(hosts(HostOffer::Chart)).collect()),
         (tr("Diagrams"), board_diagram::KINDS.iter().map(|k| Offer::Diagram(k.0)).collect()),
-        (tr("Maps"), MapShow::ALL.into_iter().map(Offer::Map).collect()),
+        (tr("Maps"), MapShow::ALL.into_iter().map(Offer::Map).chain(hosts(HostOffer::StreetMap)).collect()),
     ]
 }
 
@@ -136,7 +188,7 @@ fn groups() -> [(&'static str, Vec<Offer>); 3] {
 /// leftwards, or mirrored from its left edge rightwards (inside the canvas).
 fn picker(app: &mut FigApp, ui: &mut Ui, anchor: Rect, bottom: f32, t: &Tokens) {
     let ctx = ui.ctx().clone();
-    let groups = groups();
+    let groups = groups(&app.ui.host_offers);
     let mut pictures: Pictures = ctx.data(|d| d.get_temp(area_id())).unwrap_or_default();
     for offer in groups.iter().flat_map(|g| &g.1) {
         pictures.0.entry(offer.key()).or_insert_with(|| picture(&ctx, *offer));
@@ -224,20 +276,46 @@ pub(crate) fn chart_part(app: &mut FigApp, ui: &mut Ui, (id, kind): (NodeId, Cha
     }
 }
 
-/// The width of a map's part of the bar: what it shows, where unless it is of streets, its places.
-pub(crate) fn map_part_w(streets: bool) -> f32 {
-    KIND_W + 32.0 + if streets { 8.0 } else { AREA_W + 16.0 } + crate::board_bar::OPEN_W
+/// How the bar over a map changes where it is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MapWhere {
+    /// A menu of the parts of the world.
+    Menu,
+    /// It is of streets, which the host changes.
+    Host,
+    /// It is of streets, and nothing here has others.
+    Fixed,
+}
+
+impl MapWhere {
+    pub(crate) fn of(streets: bool, host: &[HostOffer]) -> Self {
+        match streets {
+            false => Self::Menu,
+            true if host.contains(&HostOffer::StreetMap) => Self::Host,
+            true => Self::Fixed,
+        }
+    }
+}
+
+/// The width of a map's part of the bar: what it shows, where, its places.
+pub(crate) fn map_part_w(place: MapWhere) -> f32 {
+    let area = match place {
+        MapWhere::Menu => AREA_W + 16.0,
+        MapWhere::Host => crate::board_bar::OPEN_W + 8.0,
+        MapWhere::Fixed => 8.0,
+    };
+    KIND_W + 32.0 + area + crate::board_bar::OPEN_W
 }
 
 const AREA_W: f32 = 72.0;
 
 /// A map's part of the bar over the selection from `x`.
-pub(crate) fn map_part(app: &mut FigApp, ui: &mut Ui, (id, show, streets): (NodeId, MapShow, bool), at: Pos2, t: &Tokens) {
+pub(crate) fn map_part(app: &mut FigApp, ui: &mut Ui, (id, show, place): (NodeId, MapShow, MapWhere), at: Pos2, t: &Tokens) {
     let (tip, name, wide) = (tr("Map type"), tr(show.label()), KIND_W + 32.0);
     let resp = crate::board_bar::menu_button(ui, (at, wide), "bb_map_show", (tip, &format!("{tip} {name}")), name, t);
     crate::right::menu_popup(&resp).show(|ui| {
         // Streets have no countries to colour.
-        for k in MapShow::ALL.into_iter().filter(|k| !streets || *k != MapShow::Countries) {
+        for k in MapShow::ALL.into_iter().filter(|k| place == MapWhere::Menu || *k != MapShow::Countries) {
             if crate::right::menu_check(ui, k == show, tr(k.label()), "") {
                 app.run("board.mapEdit", json!({"id": id, "show": k.id()}));
                 ui.close();
@@ -245,7 +323,7 @@ pub(crate) fn map_part(app: &mut FigApp, ui: &mut Ui, (id, show, streets): (Node
         }
     });
     let mut x = crate::board_bar::divider(at.x + wide);
-    if !streets {
+    if place == MapWhere::Menu {
         let area = tr("Area");
         let resp = crate::board_bar::menu_button(ui, (pos2(x, at.y), AREA_W), "bb_map_area", (area, area), area, t);
         crate::right::menu_popup(&resp).show(|ui| {
@@ -258,6 +336,12 @@ pub(crate) fn map_part(app: &mut FigApp, ui: &mut Ui, (id, show, streets): (Node
             }
         });
         x = crate::board_bar::divider(x + AREA_W);
+    }
+    if place == MapWhere::Host {
+        if edit_button(ui, pos2(x, at.y), "bb_map_streets", tr("Change area"), t) {
+            app.ui.host_pick = Some(HostOffer::StreetMap);
+        }
+        x = crate::board_bar::divider(x + crate::board_bar::OPEN_W - 8.0);
     }
     if edit_button(ui, pos2(x, at.y), "bb_map_places", tr("Edit places"), t) {
         crate::diagram_text::request(app, &json!({"id": id}));

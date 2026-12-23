@@ -218,9 +218,9 @@ struct Has {
     chart: Option<(NodeId, ChartKind)>,
     /// One diagram selected: the bar offers its text.
     diagram: Option<NodeId>,
-    /// One map selected, what it shows, and whether it is of streets: what it shows and where, and
+    /// One map selected, what it shows, and how its area is changed: what it shows and where, and
     /// its places.
-    map: Option<(NodeId, MapShow, bool)>,
+    map: Option<(NodeId, MapShow, crate::board_charts::MapWhere)>,
     /// The colours are a chart's, a diagram's or a map's.
     drawn: bool,
     /// One layer with an image fill selected: the bar offers to crop it (`image.crop`).
@@ -310,7 +310,7 @@ fn has(app: &FigApp) -> Option<Has> {
             Some(BoardItem::Map(m)) => {
                 h.color = true;
                 h.drawn = true;
-                h.map = (ds.selection.len() == 1).then_some((n.id, m.show, m.streets));
+                h.map = (ds.selection.len() == 1).then(|| (n.id, m.show, crate::board_charts::MapWhere::of(m.streets, &app.ui.host_offers)));
             }
             Some(BoardItem::Table) => {
                 h.table = true;
@@ -411,8 +411,8 @@ impl Has {
         if self.diagram.is_some() {
             w += OPEN_W;
         }
-        if let Some((.., streets)) = self.map {
-            w += crate::board_charts::map_part_w(streets);
+        if let Some((.., place)) = self.map {
+            w += crate::board_charts::map_part_w(place);
         }
         if self.mind.is_some() {
             w += MIND_W + PART_END;

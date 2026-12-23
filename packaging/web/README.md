@@ -184,6 +184,7 @@ unsaved changes. Two opt-in transports carry the same messages:
 | `figcraft:publish` | page → app | `name` (optional): publish the open file to the server the page names in `<meta name="figcraft-server">` (below) |
 | `figcraft:published` | app → page | `file`, `name`, `edit`, `view` once the server has the file (its id, its name there, and the links to edit and to view it), or `error` |
 | `figcraft:linkPreview` | app → page | `url`: a card opened on a board link to a web page. Answer, if you know what the page is, with the command `board.elementLinkAbout` (`{ url, title?, text?, site? }`) through `window.figcraft.execute`; the editor never reads the address itself |
+| `figcraft:pick` | app → page | `what`: the user chose something the page offers for boards (`chart`, `streetMap`; below) |
 
 Files reach the page through the app's download service, the path this web build saves by: Save As
 (and a Save of a document with no file yet), the `.fig` copy, the export panel and its dialog,
@@ -264,6 +265,17 @@ sent while that file is still opening waits for it.
   user changed the address to another server (that file's links aren't sent to the page).
 - Only the server in the page's meta tag is ever used: a server or URL in the message is ignored.
 
+### What the page places on boards
+
+A page can have things for boards that the app has not: charts of its own data, maps with streets. It
+names them in `&offers=chart,streetMap` on the URL (or `data-offers` on the canvas), and the board
+toolbar's charts, diagrams and maps picker shows a card for each beside the app's own. Choosing one
+sends `figcraft:pick` with it as `what`; the page shows its own window and places the result with
+`board.chart` or `board.map` over the control channel (`&control`, see `docs/control-protocol.md`).
+With `streetMap` the bar over a selected map of streets also has Change area, which sends the same: the
+page changes the selected map. Names the app doesn't know are ignored, and without `offers` nothing
+changes.
+
 ### Same-document host mode
 
 The host application loads the wasm-bindgen module itself and gives FigCraft one of its own
@@ -327,13 +339,13 @@ await init({ module_or_path: new Response(stream, { headers: { "Content-Type": "
   present it takes precedence, so a same-origin framed page uses the parent bridge, while an
   unframed or cross-origin page gets no bridge and keeps normal downloads.
 
-The messages and both transports are the shared contract of [`craft-web-host`](https://github.com/storytold/craft-libs/tree/main/crates/web-host) (storytold/craft-libs#420), the same for every Craft app: its README lists every message, including `saved`, with the compatibility notes. In `figcraft:ready`, `version` is the contract's (`"1"`) and `appVersion` is this app's release. FigCraft reads bytes, so a host sends `bytes`, not a `File`. `figcraft:publish` and `figcraft:published` are FigCraft's own (the contract has no message for a server): they travel the same way, with the same checks.
+The messages and both transports are the shared contract of [`craft-web-host`](https://github.com/storytold/craft-libs/tree/main/crates/web-host) (storytold/craft-libs#420), the same for every Craft app: its README lists every message, including `saved`, with the compatibility notes. In `figcraft:ready`, `version` is the contract's (`"1"`) and `appVersion` is this app's release. FigCraft reads bytes, so a host sends `bytes`, not a `File`. `figcraft:publish`, `figcraft:published` and `figcraft:pick` are FigCraft's own (the contract has no message for a server or for boards): they travel the same way, with the same checks.
 
 ### Trust and limits
 
 - **Who is trusted.** In page host mode the page and FigCraft share one document, so any script on the page can drive the app: open files in it, receive what it saves and offer to publish the open file to the page's server (the user still confirms). Use this mode only for a page you control. The iframe mode (`?host=parent`) answers only the parent window, on the page's own origin.
 - **Files from the host are untrusted input.** An opened file goes through the same reading as one picked with File ▸ Open or dropped on the window, with the same format limits; before it is copied into the app's memory, its size is checked against the host open limit (512 MB) and a larger file is refused, and a name is cut to 255 characters.
-- **The event and message names are the interface.** `figcraft:ready`, `figcraft:open`, `figcraft:save`, `figcraft:saved`, `figcraft:dirty`, `figcraft:failed`, `figcraft:publish` and `figcraft:published`, and the fields they carry (the same as the `?host=parent` messages), stay stable; changing one is a breaking change.
+- **The event and message names are the interface.** `figcraft:ready`, `figcraft:open`, `figcraft:save`, `figcraft:saved`, `figcraft:dirty`, `figcraft:failed`, `figcraft:publish`, `figcraft:published` and `figcraft:pick`, and the fields they carry (the same as the `?host=parent` messages), stay stable; changing one is a breaking change.
 
 ## Renderer selection and fallback flags
 
