@@ -460,7 +460,7 @@ fn theme_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let all: BTreeSet<NodeId> = doc.nodes().map(|n| n.id).collect();
     bind_layers(doc, &all, |_| true);
-    // Charts are laid out in the theme's fonts.
+    // Charts and diagrams are laid out in the theme's fonts.
     let charts = crate::board_chart::all(doc);
     doc.mark_dirty(charts);
     Ok(json!({"theme": theme.map(|t| t.id)}))
@@ -640,7 +640,7 @@ fn place_of(doc: &Document, id: NodeId) -> Option<Place> {
         Some(BoardItem::Link { .. } | BoardItem::Label { .. }) => Some(Place::Card),
         Some(BoardItem::MindNode { .. }) => Some(Place::Text),
         // Its drawing is made in the theme's look.
-        Some(BoardItem::Chart(_)) => n.board.is_some().then_some(Place::Card),
+        Some(BoardItem::Chart(_) | BoardItem::Diagram(_)) => n.board.is_some().then_some(Place::Card),
         Some(_) => None,
         None => {
             let open = |i: &NodeId| doc.node(*i).is_some_and(|n| n.is_page() || matches!(n.kind, NodeKind::Section { .. }));
@@ -843,7 +843,7 @@ fn bind_corner(doc: &mut Document, id: NodeId) {
     let slot = match &n.board {
         Some(BoardItem::Sticky { .. }) => Slot::NoteCorner,
         Some(BoardItem::Table) => Slot::TableCorner,
-        Some(BoardItem::Link { .. } | BoardItem::Chart(_)) => Slot::CardCorner,
+        Some(BoardItem::Link { .. } | BoardItem::Chart(_) | BoardItem::Diagram(_)) => Slot::CardCorner,
         None if matches!(n.kind, NodeKind::Section { .. }) => Slot::SectionCorner,
         _ => return,
     };

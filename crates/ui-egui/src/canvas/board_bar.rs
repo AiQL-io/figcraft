@@ -213,6 +213,10 @@ struct Has {
     link: Option<NodeId>,
     /// One chart selected, and its kind: the bar ends in the kind menu and Edit data.
     chart: Option<(NodeId, ChartKind)>,
+    /// One diagram selected: the bar offers its text.
+    diagram: Option<NodeId>,
+    /// The colours are a chart's or a diagram's.
+    drawn: bool,
     /// One layer with an image fill selected: the bar offers to crop it (`image.crop`).
     crop: Option<NodeId>,
     /// The sides the first selected mind map node's map grows on: the bar ends in the layout menu.
@@ -287,9 +291,15 @@ fn has(app: &FigApp) -> Option<Has> {
             Some(BoardItem::Chart(c)) => {
                 // Its first series' colour.
                 h.color = true;
+                h.drawn = true;
                 if ds.selection.len() == 1 {
                     h.chart = Some((n.id, c.kind));
                 }
+            }
+            Some(BoardItem::Diagram(_)) => {
+                h.color = true;
+                h.drawn = true;
+                h.diagram = (ds.selection.len() == 1).then_some(n.id);
             }
             Some(BoardItem::Table) => {
                 h.table = true;
@@ -382,6 +392,9 @@ impl Has {
         if self.chart.is_some() {
             w += crate::board_charts::CHART_PART_W;
         }
+        if self.diagram.is_some() {
+            w += OPEN_W;
+        }
         if self.mind.is_some() {
             w += MIND_W + PART_END;
         }
@@ -413,7 +426,10 @@ pub fn show(app: &mut FigApp, ctx: &egui::Context) {
         return;
     }
     let Some(h) = has(app) else { return };
-    // A chart's data window has its settings too, and the bar would lie across it.
+    // A chart's data window has its settings too, and the bar would lie across it or a diagram's.
+    if h.diagram.is_some_and(|id| app.ui.diagram_text.as_ref().is_some_and(|d| d.id == id)) {
+        return;
+    }
     if h.chart.is_some_and(|(id, _)| app.ui.chart_data.as_ref().is_some_and(|d| d.id == id)) {
         return;
     }
@@ -436,7 +452,7 @@ pub fn show(app: &mut FigApp, ctx: &egui::Context) {
         let mut x = rect.min.x + 8.0;
         if h.color {
             let lines = h.connector.as_ref().filter(|_| h.only_lines).map(|l| l.ids.as_slice());
-            x = color_part(app, ui, x, cy, &t, (lines, h.chart.is_some()));
+            x = color_part(app, ui, x, cy, &t, (lines, h.drawn));
         }
         if let Some(shape) = h.shape {
             x = shape_part(app, ui, shape, pos2(x, cy), &t);
@@ -466,6 +482,11 @@ pub fn show(app: &mut FigApp, ctx: &egui::Context) {
         }
         if let Some(chart) = h.chart {
             crate::board_charts::chart_part(app, ui, chart, pos2(x, cy), &t);
+        }
+        if let Some(id) = h.diagram
+            && crate::board_charts::edit_button(ui, pos2(x, cy), "bb_diagram_text", tr("Edit text"), &t)
+        {
+            crate::diagram_text::request(app, &json!({"id": id}));
         }
         if let Some(id) = h.link {
             button_part(app, ui, ("bb_open_link", tr("Open link")), ("board.openLink", json!({"id": id})), pos2(x, cy), &t);

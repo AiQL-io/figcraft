@@ -38,6 +38,7 @@ pub mod branch_ui;
 pub mod chart_data;
 pub mod check_designs;
 pub mod credits;
+pub mod diagram_text;
 pub mod import_report;
 pub mod missing_fonts;
 pub mod plugins_ui;
@@ -216,6 +217,10 @@ pub fn keys(app: &mut FigApp, ctx: &Context) {
         crate::chart_data::close(app);
         return;
     }
+    if app.ui.diagram_text.is_some() && app.ui.menu_input.is_none() {
+        diagram_text::close(app, ctx);
+        return;
+    }
     let u = &mut app.ui;
     if u.menu_input.take().is_some()
         || u.color_profile.take().is_some()
@@ -243,6 +248,7 @@ pub(crate) fn open(u: &crate::UiState) -> bool {
         || u.menu_input.is_some()
         || u.find.is_some()
         || u.chart_data.is_some()
+        || u.diagram_text.is_some()
         || u.batch_rename.is_some()
         || u.import_report.is_some()
         || !u.fig_import_retries.is_empty()
@@ -266,6 +272,7 @@ pub fn show(app: &mut FigApp, ctx: &Context) {
     crate::missing_fonts::show(app, ctx);
     crate::sampled_color::show(app, ctx);
     crate::chart_data::show(app, ctx);
+    diagram_text::show(app, ctx);
     crate::check_designs::show(app, ctx);
     let t = Tokens::get(ctx);
     if app.ui.about {

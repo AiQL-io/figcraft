@@ -1,11 +1,12 @@
-//! Boards in the UI, continued: the toolbar's charts picker, a popover with a picture of each kind
-//! of chart and figure (a click places it with example data and opens the data), and a chart's part
-//! of the bar over the selection.
+//! Boards in the UI, continued: the toolbar's charts and diagrams picker, a popover with a picture
+//! of each kind (a click places it as an example and opens its data or text), and a chart's part of
+//! the bar over the selection.
 
 use std::collections::HashMap;
 
 use egui::{Align2, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
-use figcraft_doc::{ChartKind, NodeId};
+use figcraft_doc::{ChartKind, Document, NodeId};
+use figcraft_engine::{board_chart, board_diagram};
 use serde_json::json;
 
 use crate::FigApp;
@@ -19,7 +20,6 @@ use crate::toolbar::tool_cell;
 pub(crate) const KEY: &str = "board_charts";
 const CARD: egui::Vec2 = vec2(116.0, 92.0);
 const PICTURE_H: f32 = 64.0;
-const COLUMNS: usize = 5;
 const PAD: f32 = 10.0;
 const GAP: f32 = 8.0;
 const TITLE_H: f32 = 26.0;
@@ -29,7 +29,7 @@ const TITLE_H: f32 = 26.0;
 pub(crate) fn button(app: &mut FigApp, ui: &mut Ui, at: Pos2, top: f32, t: &Tokens) {
     let r = Rect::from_min_size(pos2(at.x, at.y - 16.0), vec2(32.0, 32.0));
     let open = app.ui.tool_flyout == Some(KEY);
-    let resp = tool_cell(ui, t, r, KEY, Icon::Chart, open, tr("Charts and infographics"));
+    let resp = tool_cell(ui, t, r, KEY, Icon::Chart, open, tr("Charts and diagrams"));
     if open {
         a11y::popup(&mut app.ui.nav, resp.id, area_id());
     }
@@ -45,78 +45,136 @@ fn area_id() -> egui::Id {
     egui::Id::unique("board_charts_area")
 }
 
-/// A kind's picture: its example, as it is placed.
-fn picture(ctx: &egui::Context, kind: ChartKind) -> Option<egui::TextureHandle> {
-    let (doc, layer) = figcraft_engine::board_chart::preview(kind)?;
+/// Something the picker offers.
+#[derive(Clone, Copy)]
+enum Offer {
+    Chart(ChartKind),
+    Diagram(&'static str),
+}
+
+impl Offer {
+    fn label(self) -> &'static str {
+        match self {
+            Offer::Chart(k) => k.label(),
+            Offer::Diagram(k) => board_diagram::label(k),
+        }
+    }
+
+    /// Its picture's key.
+    fn key(self) -> (bool, &'static str) {
+        match self {
+            Offer::Chart(k) => (false, k.id()),
+            Offer::Diagram(k) => (true, k),
+        }
+    }
+
+    fn preview(self) -> Option<(Document, NodeId)> {
+        match self {
+            Offer::Chart(k) => board_chart::preview(k),
+            Offer::Diagram(k) => board_diagram::preview(k),
+        }
+    }
+
+    fn place(self, app: &mut FigApp) {
+        let (command, kind) = match self {
+            Offer::Chart(k) => ("board.chart", k.id()),
+            Offer::Diagram(k) => ("board.diagram", k),
+        };
+        app.run(command, json!({"kind": kind, "edit": true}));
+    }
+}
+
+/// The picture of what is offered: its example, as it is placed.
+fn picture(ctx: &egui::Context, offer: Offer) -> Option<egui::TextureHandle> {
+    let (doc, layer) = offer.preview()?;
     let n = doc.node(layer)?;
     let b = figcraft_geom::Rect::new(0.0, 0.0, n.width, n.height);
     let fit = (f64::from(CARD.x - 8.0) / b.width()).min(f64::from(PICTURE_H) / b.height());
     // Drawn twice as large, so thin lines and small letters stay smooth.
     let pix = figcraft_render::render_area(&doc, &[layer], b, (fit * 2.0 * f64::from(ctx.pixels_per_point())).min(1.0))?;
     let image = crate::render_worker::screen_image(&pix, doc.color_profile);
-    Some(ctx.load_texture(format!("board-chart-{}", kind.id()), image, egui::TextureOptions::LINEAR))
+    Some(ctx.load_texture(format!("board-chart-{:?}", offer.key()), image, egui::TextureOptions::LINEAR))
 }
 
 /// The pictures, drawn the first time the picker opens.
 #[derive(Clone, Default)]
-struct Pictures(HashMap<&'static str, Option<egui::TextureHandle>>);
+struct Pictures(HashMap<(bool, &'static str), Option<egui::TextureHandle>>);
+
+/// The picker's groups, each under its title.
+fn groups() -> [(&'static str, Vec<Offer>); 2] {
+    [
+        (tr("Charts and infographics"), ChartKind::ALL.into_iter().map(Offer::Chart).collect()),
+        (tr("Diagrams"), board_diagram::KINDS.iter().map(|k| Offer::Diagram(k.0)).collect()),
+    ]
+}
 
 /// The picker: a card for each kind, its bottom at `bottom`, from the button `anchor`'s right edge
 /// leftwards, or mirrored from its left edge rightwards (inside the canvas).
 fn picker(app: &mut FigApp, ui: &mut Ui, anchor: Rect, bottom: f32, t: &Tokens) {
     let ctx = ui.ctx().clone();
+    let groups = groups();
     let mut pictures: Pictures = ctx.data(|d| d.get_temp(area_id())).unwrap_or_default();
-    for kind in ChartKind::ALL {
-        pictures.0.entry(kind.id()).or_insert_with(|| picture(&ctx, kind));
+    for offer in groups.iter().flat_map(|g| &g.1) {
+        pictures.0.entry(offer.key()).or_insert_with(|| picture(&ctx, *offer));
     }
-    let rows = ChartKind::ALL.len().div_ceil(COLUMNS);
-    let size = vec2(COLUMNS as f32 * (CARD.x + GAP) - GAP + 2.0 * PAD, TITLE_H + rows as f32 * (CARD.y + GAP) - GAP + 2.0 * PAD);
     let canvas = app.canvas.rect;
+    let height = |columns: usize| 2.0 * PAD + groups.iter().map(|g| TITLE_H + g.1.len().div_ceil(columns) as f32 * (CARD.y + GAP)).sum::<f32>() - GAP;
+    // As narrow as the window is tall enough for.
+    let columns = if bottom - height(5) >= canvas.min.y + 8.0 { 5 } else { 7 };
+    let size = vec2(columns as f32 * (CARD.x + GAP) - GAP + 2.0 * PAD, height(columns));
     let start = if app.ui.mirrored { anchor.min.x } else { anchor.max.x - size.x };
     let x = start.min(canvas.max.x - size.x - 8.0).max(canvas.min.x + 8.0);
     let mut chosen = None;
     egui::Area::new(area_id()).fixed_pos(pos2(x, bottom - size.y)).order(egui::Order::Foreground).show(&ctx, |ui| {
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         a11y::container_bounds(ui, rect);
-        let p = ui.painter();
-        p.rect_filled(rect, CornerRadius::same(crate::theme::MENU_RADIUS), t.menu);
-        let title = pos2(rect.min.x + PAD + 2.0, rect.min.y + PAD + 8.0);
-        p.text(title, Align2::LEFT_CENTER, tr("Charts and infographics"), semibold(12.0), t.menu_text);
-        for (i, kind) in ChartKind::ALL.into_iter().enumerate() {
-            let (col, row) = (i % COLUMNS, i / COLUMNS);
-            let at = pos2(rect.min.x + PAD + col as f32 * (CARD.x + GAP), rect.min.y + PAD + TITLE_H + row as f32 * (CARD.y + GAP));
-            let r = Rect::from_min_size(at, CARD);
-            let resp = ui.interact(r, ui.scope_id().with(("board_chart", i)), Sense::click());
-            let label = tr(kind.label());
-            a11y::menu_item(&resp, label, "", None);
-            a11y::own_focus(&resp);
-            let p = ui.painter();
-            if resp.hovered() || resp.has_focus() {
-                p.rect_filled(r, CornerRadius::same(8), t.menu_hover);
+        ui.painter().rect_filled(rect, CornerRadius::same(crate::theme::MENU_RADIUS), t.menu);
+        let mut y = rect.min.y + PAD;
+        for (title, offers) in &groups {
+            let at = pos2(rect.min.x + PAD + 2.0, y + 8.0);
+            ui.painter().text(at, Align2::LEFT_CENTER, *title, semibold(12.0), t.menu_text);
+            y += TITLE_H;
+            for (i, offer) in offers.iter().enumerate() {
+                let at = pos2(rect.min.x + PAD + (i % columns) as f32 * (CARD.x + GAP), y + (i / columns) as f32 * (CARD.y + GAP));
+                if card(ui, *offer, pictures.0.get(&offer.key()).and_then(Option::as_ref), at, t) {
+                    chosen = Some(*offer);
+                }
             }
-            let pic = Rect::from_min_size(r.min + vec2(4.0, 4.0), vec2(CARD.x - 8.0, PICTURE_H));
-            p.rect_filled(pic, CornerRadius::same(6), egui::Color32::WHITE);
-            if let Some(tex) = pictures.0.get(kind.id()).and_then(Option::as_ref) {
-                let s = tex.size_vec2();
-                let k = (pic.width() / s.x).min(pic.height() / s.y);
-                let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
-                p.image(tex.id(), Rect::from_center_size(pic.center(), s * k), whole, egui::Color32::WHITE);
-            }
-            p.rect_stroke(pic, CornerRadius::same(6), Stroke::new(1.0, t.border), StrokeKind::Inside);
-            p.text(pos2(r.min.x + 6.0, pic.max.y + 12.0), Align2::LEFT_CENTER, label, regular(12.0), t.menu_text);
-            if resp.clicked() {
-                chosen = Some(kind);
-            }
+            y += offers.len().div_ceil(columns) as f32 * (CARD.y + GAP);
         }
     });
     ctx.data_mut(|d| d.insert_temp(area_id(), pictures));
     if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         app.ui.tool_flyout = None;
     }
-    if let Some(kind) = chosen {
-        app.run("board.chart", json!({"kind": kind.id(), "edit": true}));
+    if let Some(offer) = chosen {
+        offer.place(app);
         app.ui.tool_flyout = None;
     }
+}
+
+/// One card of the picker at `at`: its picture over its name. True when it is chosen.
+fn card(ui: &mut Ui, offer: Offer, picture: Option<&egui::TextureHandle>, at: Pos2, t: &Tokens) -> bool {
+    let r = Rect::from_min_size(at, CARD);
+    let resp = ui.interact(r, ui.scope_id().with(("board_chart", offer.key())), Sense::click());
+    let label = tr(offer.label());
+    a11y::menu_item(&resp, label, "", None);
+    a11y::own_focus(&resp);
+    let p = ui.painter();
+    if resp.hovered() || resp.has_focus() {
+        p.rect_filled(r, CornerRadius::same(8), t.menu_hover);
+    }
+    let pic = Rect::from_min_size(r.min + vec2(4.0, 4.0), vec2(CARD.x - 8.0, PICTURE_H));
+    p.rect_filled(pic, CornerRadius::same(6), egui::Color32::WHITE);
+    if let Some(tex) = picture {
+        let s = tex.size_vec2();
+        let k = (pic.width() / s.x).min(pic.height() / s.y);
+        let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        p.image(tex.id(), Rect::from_center_size(pic.center(), s * k), whole, egui::Color32::WHITE);
+    }
+    p.rect_stroke(pic, CornerRadius::same(6), Stroke::new(1.0, t.border), StrokeKind::Inside);
+    p.text(pos2(r.min.x + 6.0, pic.max.y + 12.0), Align2::LEFT_CENTER, label, regular(12.0), t.menu_text);
+    resp.clicked()
 }
 
 /// The kind menu's width: its name ("Progress rings") and the chevron.
@@ -137,14 +195,19 @@ pub(crate) fn chart_part(app: &mut FigApp, ui: &mut Ui, (id, kind): (NodeId, Cha
         }
     });
     let x = crate::board_bar::divider(at.x + KIND_W);
-    let r = Rect::from_min_size(pos2(x, at.y - 14.0), vec2(crate::board_bar::OPEN_W - 8.0, 28.0));
-    let resp = ui.interact(r, ui.scope_id().with("bb_chart_data"), Sense::click());
-    a11y::button(&resp, tr("Edit data"));
+    if edit_button(ui, pos2(x, at.y), "bb_chart_data", tr("Edit data"), t) {
+        crate::chart_data::request(app, &json!({"id": id}));
+    }
+}
+
+/// A button at the end of the bar that opens the window an object is edited in. True when clicked.
+pub(crate) fn edit_button(ui: &mut Ui, at: Pos2, key: &str, label: &str, t: &Tokens) -> bool {
+    let r = Rect::from_min_size(pos2(at.x, at.y - 14.0), vec2(crate::board_bar::OPEN_W - 8.0, 28.0));
+    let resp = ui.interact(r, ui.scope_id().with(key), Sense::click());
+    a11y::button(&resp, label);
     if resp.hovered() {
         ui.painter().rect_filled(r, CornerRadius::same(5), t.hover);
     }
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, tr("Edit data"), semibold(11.0), t.text);
-    if resp.clicked() {
-        crate::chart_data::request(app, &json!({"id": id}));
-    }
+    ui.painter().text(r.center(), Align2::CENTER_CENTER, label, semibold(11.0), t.text);
+    resp.clicked()
 }

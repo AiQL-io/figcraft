@@ -97,6 +97,11 @@ pub(super) fn set_color(s: &mut Session, p: &Value) -> Result<Value> {
                 c.color = color;
                 doc.get_mut(id)?.board = Some(BoardItem::Chart(c));
             }
+            BoardItem::Diagram(mut d) => {
+                let Some(color) = chart_color else { continue };
+                d.color = color;
+                doc.get_mut(id)?.board = Some(BoardItem::Diagram(d));
+            }
             BoardItem::Sticky { .. } => doc.get_mut(id)?.fills = vec![Paint::solid(color)],
             BoardItem::Shape { .. } => {
                 let Some(outline) = doc.get(id)?.children.first().copied() else { continue };

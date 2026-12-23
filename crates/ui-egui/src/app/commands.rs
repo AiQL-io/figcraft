@@ -245,6 +245,7 @@ impl FigApp {
                     }
                 }
                 "board.chartEditor" => crate::chart_data::request(self, &r.data),
+                "board.diagramEditor" => crate::diagram_text::request(self, &r.data),
                 "document.editSource" => self.edit_document_source(),
                 #[cfg(not(target_arch = "wasm32"))]
                 "agent.renameLayers" => crate::rename_layers::start(self, &r.data),

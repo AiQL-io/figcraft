@@ -48,6 +48,7 @@ pub use automation::inspect;
 pub use automation::params;
 pub use boards::board;
 pub use boards::board_chart;
+pub use boards::board_diagram;
 pub use boards::board_grid;
 pub use boards::board_mermaid;
 pub use boards::board_table;
@@ -292,6 +293,8 @@ mod board_code_tests;
 mod board_connected_tests;
 #[cfg(test)]
 mod board_connector_tests;
+#[cfg(test)]
+mod board_diagram_tests;
 #[cfg(test)]
 mod board_emote_tests;
 #[cfg(test)]

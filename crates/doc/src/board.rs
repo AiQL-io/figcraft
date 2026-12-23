@@ -124,6 +124,8 @@ pub enum BoardItem {
     /// A chart or figure: a card holding what its table is drawn as (vectors and texts, made
     /// again whenever the table, the look or the card's size changes).
     Chart(crate::Chart),
+    /// A diagram: a card holding what its text is drawn as, made again as a chart's is.
+    Diagram(crate::Diagram),
 }
 
 impl BoardItem {
@@ -144,6 +146,7 @@ impl BoardItem {
                 | BoardItem::Tape { .. }
                 | BoardItem::Stack { .. }
                 | BoardItem::Chart(_)
+                | BoardItem::Diagram(_)
         )
     }
 
@@ -233,6 +236,7 @@ impl BoardItem {
             BoardItem::Stack { .. } => "stack",
             BoardItem::StackCount => "stackCount",
             BoardItem::Chart(_) => "chart",
+            BoardItem::Diagram(_) => "diagram",
         }
     }
 }

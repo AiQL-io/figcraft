@@ -13,7 +13,7 @@ use figcraft_doc::{
     StrokeAlign, StrokeCap, StrokeJoin, TABLE_GRID, TextAutoResize, TextData, VariableValue, VectorNetwork,
 };
 use figcraft_geom::kurbo::PathEl;
-use figcraft_geom::{Affine, BezPath, Point};
+use figcraft_geom::{Affine, BezPath, Point, Rect};
 use serde_json::{Value, json};
 
 use crate::board::{coord, parent_of, require};
@@ -22,7 +22,7 @@ use crate::cmd::CommandSpec;
 use crate::params::{boolean, get, id, num, string};
 use crate::{Result, Session, bad, spec};
 
-mod draw;
+pub(crate) mod draw;
 use draw::{Ink, Part, Type, draw};
 
 /// How large a chart may be made.
@@ -33,7 +33,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "board.chart",
             "Chart",
-            "{kind? (column|bar|line|area|pie|donut|scatter|number|progress|ring|timeline|steps|compare; default column), cells? ([[text or number…]…] row by row: the first row names the columns, the first cell of each other row names it, the rest are its values as they should be written, \"$1.2M\" or \"45%\"; at most 200 rows × 9 columns; default an example), title?, stacked? (column, bar, area), labels? (values on the marks; default where they fit), legend? (default with several series), color? (the first series' colour: a board colour or 0–7), source? (where the app around the editor got the table), x?, y? (its top-left in the parent; default centred in the view), width?, height?, parent?, edit? (open its data; default false)} → {id, kind}  pie and donut show the first column of values, a slice per row. scatter takes the first column as numbers along the x axis. number shows each row's value in large type with its name and a note from the next column. progress and ring fill to each row's value out of the next column's, or of 100. timeline takes a row per moment: when, what, a note. steps takes a row per step: its name, what happens. compare makes a card of each column with a line for each row (leave row names empty for a plain list)",
+            "{kind? (column|bar|line|area|pie|donut|scatter|number|progress|ring|timeline|steps|compare; default column), cells? ([[text or number…]…] row by row: the first row names the columns, the first cell of each other row names it, the rest are its values as they should be written, \"$1.2M\" or \"45%\"; at most 200 rows × 9 columns; default an example), title?, stacked? (column, bar, area), labels? (values on the marks; default where they fit), legend? (default with several series), color? (the first series' colour: a board colour or 0–7), source? (where the app around the editor got the table), x?, y? (its top-left in the parent; default the free place nearest the middle of the view), width?, height?, parent?, edit? (open its data; default false)} → {id, kind}  pie and donut show the first column of values, a slice per row. scatter takes the first column as numbers along the x axis. number shows each row's value in large type with its name and a note from the next column. progress and ring fill to each row's value out of the next column's, or of 100. timeline takes a row per moment: when, what, a note. steps takes a row per step: its name, what happens. compare makes a card of each column with a line for each row (leave row names empty for a plain list)",
             true,
             chart_cmd
         ),
@@ -118,6 +118,65 @@ pub fn chart_of(doc: &Document, id: NodeId) -> Option<&Chart> {
         BoardItem::Chart(c) => Some(c),
         _ => None,
     }
+}
+
+/// Whether `item` is drawn here from what it keeps.
+fn is_drawing(item: &BoardItem) -> bool {
+    matches!(item, BoardItem::Chart(_) | BoardItem::Diagram(_))
+}
+
+/// The chart or diagram `id` is or is part of.
+fn drawing(doc: &Document, id: NodeId) -> Option<NodeId> {
+    std::iter::once(id).chain(doc.ancestors(id)).find(|i| doc.node(*i).and_then(|n| n.board.as_ref()).is_some_and(is_drawing))
+}
+
+/// Space left around what is placed on a board by itself.
+const APART: f64 = 40.0;
+
+/// Where something `w` × `h` goes in `parent` when nobody says: the free place nearest the middle
+/// of the view, so it never covers what is there.
+pub(crate) fn free_spot(s: &Session, parent: NodeId, (w, h): (f64, f64)) -> Result<Point> {
+    let ds = s.ds()?;
+    let middle = ds.doc.world_transform(parent).inverse() * Point::new(ds.view.cx, ds.view.cy);
+    let into = ds.doc.world_transform(parent).inverse();
+    let taken: Vec<Rect> = ds
+        .doc
+        .node(parent)
+        .map(|n| n.children.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .filter(|c| ds.doc.node(**c).is_some_and(|n| n.visible))
+        .filter_map(|c| ds.doc.world_bounds(*c))
+        .map(|b| into.transform_rect_bbox(b).inflate(APART - 0.5, APART - 0.5))
+        .collect();
+    let at = |x: f64, y: f64| Rect::new(x, y, x + w, y + h);
+    let free = |r: Rect| taken.iter().all(|t| t.x1 <= r.x0 || r.x1 <= t.x0 || t.y1 <= r.y0 || r.y1 <= t.y0);
+    let (x, y) = (middle.x - w / 2.0, middle.y - h / 2.0);
+    if free(at(x, y)) {
+        return Ok(Point::new(x, y));
+    }
+    // The nearest free place touches something on one side, or on two.
+    let mut xs = vec![x];
+    let mut ys = vec![y];
+    for t in &taken {
+        xs.extend([t.x0 - w, t.x1]);
+        ys.extend([t.y0 - h, t.y1]);
+    }
+    let far = |p: &Point| (p.x - x).hypot(p.y - y);
+    // A full board has too many to try; beside everything is always free.
+    if taken.len() <= 150 {
+        let all = xs.iter().flat_map(|x| ys.iter().map(|y| Point::new(*x, *y)));
+        if let Some(p) = all.filter(|p| free(at(p.x, p.y))).min_by(|a, b| far(a).total_cmp(&far(b))) {
+            return Ok(p);
+        }
+    }
+    Ok(Point::new(taken.iter().map(|t| t.x1).fold(x, f64::max), y))
+}
+
+/// What `f` finds with texts as wide as page `page` of `doc` sets them.
+pub(crate) fn measured<T>(doc: &Document, page: NodeId, f: impl FnOnce(draw::Measure) -> T) -> T {
+    let look = Look::of(doc, page);
+    f(&|text: &str, set: Type| figcraft_text::layout_cached(&lettering(&look, text, set), None, None).width)
 }
 
 /// The chart `id` is or is part of.
@@ -264,11 +323,8 @@ fn chart_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let (dw, dh) = draw::base(chart.kind);
     let (w, h) = (size("width", dw)?, size("height", dh)?);
-    let middle = {
-        let ds = s.ds()?;
-        ds.doc.world_transform(parent).inverse() * Point::new(ds.view.cx, ds.view.cy)
-    };
-    let (x, y) = (coord(cmd, p, "x", middle.x - w / 2.0)?, coord(cmd, p, "y", middle.y - h / 2.0)?);
+    let spot = free_spot(s, parent, (w, h))?;
+    let (x, y) = (coord(cmd, p, "x", spot.x)?, coord(cmd, p, "y", spot.y)?);
     let kind = chart.kind;
     let doc = s.doc_mut()?;
     let id = doc.alloc_id();
@@ -339,7 +395,7 @@ fn list_cmd(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!({"charts": charts.collect::<Vec<_>>()}))
 }
 
-/// Draw the charts among the layers `touched` (or holding one of them) again. A chart already
+/// Draw the charts and diagrams among the layers `touched` (or holding one of them) again. A chart already
 /// drawn so is not written to.
 pub(crate) fn settle(doc: &mut Document, before: &Document, touched: &BTreeSet<NodeId>) {
     if doc.kind != FileKind::Board {
@@ -348,7 +404,7 @@ pub(crate) fn settle(doc: &mut Document, before: &Document, touched: &BTreeSet<N
     let of = |id: NodeId| {
         // A layer taken out of a chart is looked for where it was.
         let at = if doc.contains(id) { id } else { before.node(id)?.parent? };
-        owner(doc, at).filter(|c| !doc.ancestors(*c).iter().any(|a| doc.node(*a).is_some_and(|n| matches!(n.kind, NodeKind::Instance { .. }))))
+        drawing(doc, at).filter(|c| !doc.ancestors(*c).iter().any(|a| doc.node(*a).is_some_and(|n| matches!(n.kind, NodeKind::Instance { .. }))))
     };
     let charts: BTreeSet<NodeId> = touched.iter().filter_map(|id| of(*id)).collect();
     for id in charts {
@@ -356,9 +412,9 @@ pub(crate) fn settle(doc: &mut Document, before: &Document, touched: &BTreeSet<N
     }
 }
 
-/// Every chart of `doc`: a theme changes their fonts, and with them where everything goes.
+/// Every chart and diagram of `doc`: a theme changes their fonts, and with them where everything goes.
 pub(crate) fn all(doc: &Document) -> Vec<NodeId> {
-    doc.nodes().filter(|n| matches!(n.board, Some(BoardItem::Chart(_)))).map(|n| n.id).collect()
+    doc.nodes().filter(|n| n.board.as_ref().is_some_and(is_drawing)).map(|n| n.id).collect()
 }
 
 /// Hundredths are as fine as a drawing gets, so it comes out the same on every machine.
@@ -433,6 +489,9 @@ fn layer(look: &Look, part: Part, size: (f64, f64)) -> Node {
                 n.stroke.weight = round(pen.width.max(0.25));
                 n.stroke.align = StrokeAlign::Center;
                 n.stroke.join = StrokeJoin::Round;
+                if pen.dash {
+                    n.stroke.dashes = [4.0, 4.0].map(|d| round(d * pen.width.max(0.25))).to_vec();
+                }
                 if pen.ink != Ink::Edge {
                     (n.stroke.cap_start, n.stroke.cap_end) = (StrokeCap::Round, StrokeCap::Round);
                 }
@@ -477,14 +536,19 @@ fn is_drawn(n: &Node, want: &Node) -> bool {
 /// elsewhere, say) goes.
 fn redraw(doc: &mut Document, id: NodeId) {
     let Some((chart, size)) = doc.node(id).map(|n| (n.board.clone(), (n.width, n.height))) else { return };
-    let (Some(BoardItem::Chart(chart)), Some(page)) = (chart, doc.page_of(id)) else { return };
+    let (Some(item), Some(page)) = (chart, doc.page_of(id)) else { return };
     if !(size.0.is_finite() && size.1.is_finite()) {
         return;
     }
     crate::board_theme::complete(doc);
     let look = Look::of(doc, page);
     let measure = |text: &str, set: Type| figcraft_text::layout_cached(&lettering(&look, text, set), None, None).width;
-    let (texts, shapes): (Vec<Part>, Vec<Part>) = draw(&chart, size.0, size.1, &measure).into_iter().partition(|p| matches!(p, Part::Text { .. }));
+    let parts = match &item {
+        BoardItem::Chart(chart) => draw(chart, size.0, size.1, &measure),
+        BoardItem::Diagram(d) => crate::board_diagram::draw(d, size.0, size.1, &measure),
+        _ => return,
+    };
+    let (texts, shapes): (Vec<Part>, Vec<Part>) = parts.into_iter().partition(|p| matches!(p, Part::Text { .. }));
     let wanted: Vec<Node> = shapes.into_iter().chain(texts).map(|p| layer(&look, p, size)).collect();
     let mut have = doc.node(id).map(|n| n.children.clone()).unwrap_or_default();
     let mut drawn = Vec::with_capacity(wanted.len());

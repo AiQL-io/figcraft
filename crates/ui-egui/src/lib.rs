@@ -135,6 +135,8 @@ mod blend_preview_tests;
 #[cfg(test)]
 mod board_charts_tests;
 #[cfg(test)]
+mod board_diagrams_tests;
+#[cfg(test)]
 mod board_reading_order_tests;
 #[cfg(test)]
 mod bool_menu_icon_tests;
@@ -594,6 +596,7 @@ pub use dialogs::branch_ui;
 pub use dialogs::chart_data;
 pub use dialogs::check_designs;
 pub use dialogs::credits;
+pub use dialogs::diagram_text;
 pub use dialogs::import_report;
 pub use dialogs::missing_fonts;
 pub use dialogs::plugins_ui;
@@ -885,6 +888,8 @@ pub struct UiState {
     pub sampled_color: Option<sampled_color::SampledColor>,
     /// The window with a board chart's data, while open.
     pub chart_data: Option<chart_data::ChartData>,
+    /// The window with a board diagram's text, while open.
+    pub diagram_text: Option<diagram_text::DiagramText>,
     /// The Check designs window: hard-coded values that a variable or style holds.
     pub check_designs: Option<check_designs::Shown>,
     pub screenshot_requests: Vec<(u64, String)>,
@@ -1118,6 +1123,7 @@ impl Default for UiState {
             missing_fonts: None,
             sampled_color: None,
             chart_data: None,
+            diagram_text: None,
             check_designs: None,
             screenshot_requests: Vec::new(),
             frame_ms: 0.0,

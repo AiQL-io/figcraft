@@ -79,6 +79,7 @@ fn unmapped(item: &BoardItem) -> Option<(&'static str, &'static str)> {
         BoardItem::Link { .. } => ("link card", "a plain frame"),
         BoardItem::Stack { .. } => ("sticky stack", "a plain frame holding its stickies"),
         BoardItem::Chart(_) => ("chart", "a plain frame holding its drawing"),
+        BoardItem::Diagram(_) => ("diagram", "a plain frame holding its drawing"),
         BoardItem::StackCount => ("sticky stack count", "a plain layer"),
     })
 }

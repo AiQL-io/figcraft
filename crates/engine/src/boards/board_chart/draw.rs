@@ -9,11 +9,11 @@ use figcraft_geom::kurbo::Shape as _;
 use figcraft_geom::{BezPath, Point, Rect};
 
 /// How many colours series and slices have; what comes after the last goes into "Other".
-pub(super) const COLORS: usize = 8;
+pub(crate) const COLORS: usize = 8;
 
 /// What a colour is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Ink {
+pub(crate) enum Ink {
     Text,
     Weak,
     /// Grid lines.
@@ -29,21 +29,22 @@ pub(super) enum Ink {
 type Tone = (Ink, f32);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Pen {
+pub(crate) struct Pen {
     pub ink: Ink,
     pub width: f64,
+    pub dash: bool,
 }
 
 /// How a text is set: its size, bold, and in the heading font.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Type {
+pub(crate) struct Type {
     pub size: f64,
     pub bold: bool,
     pub heading: bool,
 }
 
 #[derive(Clone, Debug)]
-pub(super) enum Part {
+pub(crate) enum Part {
     /// Shapes painted alike, as one path.
     Shape { path: BezPath, fill: Option<Tone>, stroke: Option<Pen> },
     /// A line of text with the point `anchor` of its box (0 to 1 each way) at `at`.
@@ -51,10 +52,10 @@ pub(super) enum Part {
 }
 
 /// The width of a text.
-pub(super) type Measure<'a> = &'a dyn Fn(&str, Type) -> f64;
+pub(crate) type Measure<'a> = &'a dyn Fn(&str, Type) -> f64;
 
 /// The box a kind is designed in, and new ones get.
-pub(super) fn base(kind: ChartKind) -> (f64, f64) {
+pub(crate) fn base(kind: ChartKind) -> (f64, f64) {
     match kind {
         ChartKind::Number => (320.0, 200.0),
         ChartKind::Progress => (400.0, 260.0),
@@ -66,7 +67,7 @@ pub(super) fn base(kind: ChartKind) -> (f64, f64) {
 }
 
 /// Chart `c` drawn in a box `w` × `h`.
-pub(super) fn draw(c: &Chart, w: f64, h: f64, measure: Measure) -> Vec<Part> {
+pub(crate) fn draw(c: &Chart, w: f64, h: f64, measure: Measure) -> Vec<Part> {
     let fits = |(bw, bh): (f64, f64)| (w / bw).min(h / bh);
     let mut size = fits(base(c.kind));
     let mut turned = false;
@@ -101,13 +102,13 @@ pub(super) fn draw(c: &Chart, w: f64, h: f64, measure: Measure) -> Vec<Part> {
     d.parts
 }
 
-struct Draw<'a> {
-    parts: Vec<Part>,
-    measure: Measure<'a>,
+pub(crate) struct Draw<'a> {
+    pub parts: Vec<Part>,
+    pub measure: Measure<'a>,
     /// The scale: 1 in the box the kind is designed in.
-    s: f64,
+    pub s: f64,
     /// The first series' colour.
-    first: usize,
+    pub first: usize,
 }
 
 /// Round numbers from at or below `lo` to at or above `hi`: the ends and the step between ticks.
@@ -216,7 +217,7 @@ fn bar(path: &mut BezPath, across: (f64, f64), foot: f64, end: f64, radius: f64,
     path.close_path();
 }
 
-fn circle(path: &mut BezPath, at: Point, r: f64) {
+pub(crate) fn circle(path: &mut BezPath, at: Point, r: f64) {
     path.extend(figcraft_geom::kurbo::Circle::new(at, r).path_elements(0.01));
 }
 
@@ -262,7 +263,7 @@ fn span(v: impl Iterator<Item = f64>) -> Option<(f64, f64)> {
 }
 
 impl Draw<'_> {
-    fn color(&self, i: usize) -> usize {
+    pub(crate) fn color(&self, i: usize) -> usize {
         (self.first + i) % COLORS
     }
 
@@ -274,12 +275,12 @@ impl Draw<'_> {
         Type { bold: true, ..self.label() }
     }
 
-    fn width(&self, text: &str, set: Type) -> f64 {
+    pub(crate) fn width(&self, text: &str, set: Type) -> f64 {
         (self.measure)(text, set)
     }
 
     /// `text` shortened to `room`; empty where not even a letter fits.
-    fn fit(&self, text: &str, set: Type, room: f64) -> String {
+    pub(crate) fn fit(&self, text: &str, set: Type, room: f64) -> String {
         if self.width(text, set) <= room {
             return text.to_string();
         }
@@ -294,7 +295,7 @@ impl Draw<'_> {
     }
 
     /// `text` in lines of at most `room`, `most` of them; the last says with "…" that there was more.
-    fn wrap(&self, text: &str, set: Type, room: f64, most: usize) -> Vec<String> {
+    pub(crate) fn wrap(&self, text: &str, set: Type, room: f64, most: usize) -> Vec<String> {
         let mut lines: Vec<String> = Vec::new();
         let mut line = String::new();
         // A word too long for a line (or a language without spaces) breaks anywhere.
@@ -321,7 +322,7 @@ impl Draw<'_> {
     }
 
     /// Lines of text one under another, from `at` down; how tall they are.
-    fn lines(&mut self, lines: Vec<String>, set: Type, ink: Ink, at: Point, across: f64) -> f64 {
+    pub(crate) fn lines(&mut self, lines: Vec<String>, set: Type, ink: Ink, at: Point, across: f64) -> f64 {
         let step = set.size * 1.3;
         let n = lines.iter().filter(|l| !l.is_empty()).count();
         for (i, l) in lines.into_iter().enumerate() {
@@ -330,21 +331,25 @@ impl Draw<'_> {
         n as f64 * step
     }
 
-    fn text(&mut self, text: String, set: Type, ink: Ink, at: Point, anchor: (f64, f64)) {
+    pub(crate) fn text(&mut self, text: String, set: Type, ink: Ink, at: Point, anchor: (f64, f64)) {
         if !text.trim().is_empty() {
             self.parts.push(Part::Text { text, set, ink, at, anchor });
         }
     }
 
-    fn fill(&mut self, path: BezPath, ink: Ink, alpha: f32) {
+    pub(crate) fn fill(&mut self, path: BezPath, ink: Ink, alpha: f32) {
         if !path.elements().is_empty() {
             self.parts.push(Part::Shape { path, fill: Some((ink, alpha)), stroke: None });
         }
     }
 
     fn stroke(&mut self, path: BezPath, ink: Ink, width: f64) {
+        self.pen(path, Pen { ink, width, dash: false });
+    }
+
+    pub(crate) fn pen(&mut self, path: BezPath, pen: Pen) {
         if !path.elements().is_empty() {
-            self.parts.push(Part::Shape { path, fill: None, stroke: Some(Pen { ink, width }) });
+            self.parts.push(Part::Shape { path, fill: None, stroke: Some(pen) });
         }
     }
 
@@ -566,7 +571,7 @@ impl Draw<'_> {
             } else {
                 self.stroke(line, color, 3.0 * s);
                 if !dots.elements().is_empty() {
-                    let stroke = Some(Pen { ink: Ink::Card, width: 2.0 * s });
+                    let stroke = Some(Pen { ink: Ink::Card, width: 2.0 * s, dash: false });
                     self.parts.push(Part::Shape { path: dots, fill: Some((color, 1.0)), stroke });
                 }
             }
@@ -701,7 +706,7 @@ impl Draw<'_> {
                 circle(&mut dots, Point::new(x(px), y(v)), 5.5 * s);
             }
             if !dots.elements().is_empty() {
-                let stroke = Some(Pen { ink: Ink::Card, width: 1.5 * s });
+                let stroke = Some(Pen { ink: Ink::Card, width: 1.5 * s, dash: false });
                 self.parts.push(Part::Shape { path: dots, fill: Some((Ink::Series(self.color(k)), 1.0)), stroke });
             }
         }
@@ -745,7 +750,7 @@ impl Draw<'_> {
             let part = v / total;
             let mut path = BezPath::new();
             wedge(&mut path, mid, (outer, inner), at, at + part);
-            let stroke = (slices.len() > 1).then_some(Pen { ink: Ink::Card, width: 2.5 * s });
+            let stroke = (slices.len() > 1).then_some(Pen { ink: Ink::Card, width: 2.5 * s, dash: false });
             self.parts.push(Part::Shape { path, fill: Some((Ink::Series(self.color(i)), 1.0)), stroke });
             let share = format!("{:.0}%", part * 100.0);
             let by = if inner > 0.0 { (outer + inner) / 2.0 } else { outer * 0.66 };
@@ -824,7 +829,11 @@ impl Draw<'_> {
             let set = Type { size: r * 1.05, bold: true, heading: true };
             self.text((i + 1).to_string(), set, Ink::On(self.color(i)), at, (0.5, 0.5));
         } else {
-            self.parts.push(Part::Shape { path: dot, fill: Some((ink, 1.0)), stroke: Some(Pen { ink: Ink::Card, width: 3.0 * self.s }) });
+            self.parts.push(Part::Shape {
+                path: dot,
+                fill: Some((ink, 1.0)),
+                stroke: Some(Pen { ink: Ink::Card, width: 3.0 * self.s, dash: false }),
+            });
         }
     }
 
