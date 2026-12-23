@@ -73,7 +73,7 @@ jobs:
         run: |
           curl -sSfL https://github.com/trunk-rs/trunk/releases/download/v0.21.14/trunk-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
           packaging/web/package.sh 2>&1 | tee build.log
-          ! grep "isn't embedded" build.log
+          if grep "isn't embedded" build.log; then echo "::error::a theme font is missing"; exit 1; fi
           made="$(find . -name 'figcraft-web-*.zip' -newer Cargo.toml | head -1)"
           d="figcraft-web-$V"
           mkdir stage && unzip -q "$made" -d stage && mv stage/figcraft-web-* "$d" && cp FORK.md "$d/"
