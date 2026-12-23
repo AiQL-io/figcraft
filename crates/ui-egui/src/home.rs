@@ -174,6 +174,11 @@ pub(crate) fn listed(ui: &mut Ui, t: &Tokens, id: Id, height: f32, row: &FileRow
 
 pub fn show(app: &mut FigApp, ui: &mut Ui) {
     let t = Tokens::get(ui.ctx());
+    if app.host_files() {
+        // Nothing until the page's file is here.
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.canvas)).show(ui, |_| {});
+        return;
+    }
     dropped(app, ui.ctx());
     egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.panel)).show(ui, |ui| {
         let rect = ui.max_rect();

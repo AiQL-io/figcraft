@@ -195,6 +195,10 @@ pub(crate) fn palette_sections(app: &FigApp, q: &str, tab: PaletteTab) -> Vec<(S
             let mut out = vec![(tr("Layers").to_string(), layer_row(app, q).into_iter().collect())];
             out.push((tr("Recents").to_string(), recents));
             out.extend(command_sections(q));
+            // What the page around the app does itself isn't offered.
+            for (_, rows) in &mut out {
+                rows.retain(|r| r.key.strip_prefix("command:").is_none_or(|id| !app.host_keeps_action(id)));
+            }
             out
         }
         PaletteTab::Assets => asset_sections(app, q),

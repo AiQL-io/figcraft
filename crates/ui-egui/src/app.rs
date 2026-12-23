@@ -14,6 +14,7 @@ mod commands;
 mod control;
 mod files;
 mod frame;
+mod host_files;
 mod ime;
 
 #[cfg(test)]
@@ -371,7 +372,7 @@ impl FigApp {
         let embed_canvas = view_only && crate::view_only::canvas(self);
         // A presentation in a window of its own plays on whatever this window shows.
         present::show_window(self, &ctx);
-        if !view_only {
+        if !view_only && self.tab_bar_shown() {
             tabs::tab_bar(self, ui);
         }
         // Control/window work and this pass's physical tab click may have replaced the owner.
@@ -401,6 +402,7 @@ impl FigApp {
             self.observe_ime(&ctx, false);
             return;
         }
+        self.ui.home &= !self.host_files();
         if !self.has_files() || self.ui.home {
             self.leave_return_to_instance();
             let docs = &self.session.docs;

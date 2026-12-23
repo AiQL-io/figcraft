@@ -362,15 +362,17 @@ fn strip_end(app: &mut FigApp, ui: &mut Ui, t: &Tokens, rect: Rect, x: f32, end_
     let rtl = app.ui.mirrored;
     let flip = |r: Rect| crate::widgets::flip_rect(rtl, rect, r);
     let nr = flip(Rect::from_center_size(pos2(x + 22.0, rect.center().y), Vec2::splat(BAR_BUTTON)));
-    let nresp = ui.interact(nr, ui.scope_id().with("newtab"), Sense::click()).tip(crate::shortcuts::tip(tr("New design file"), "file.new"));
-    if nresp.hovered() {
-        ui.painter().rect_filled(nr, CornerRadius::same(5), t.hover);
-    }
-    icons::paint(ui.painter(), Rect::from_center_size(nr.center(), Vec2::splat(BAR_ICON)), Icon::Plus, t.icon);
-    if nresp.clicked() {
-        pause_present(app);
-        app.run("file.new", json!({}));
-        app.ui.home = false;
+    if !app.host_files() {
+        let nresp = ui.interact(nr, ui.scope_id().with("newtab"), Sense::click()).tip(crate::shortcuts::tip(tr("New design file"), "file.new"));
+        if nresp.hovered() {
+            ui.painter().rect_filled(nr, CornerRadius::same(5), t.hover);
+        }
+        icons::paint(ui.painter(), Rect::from_center_size(nr.center(), Vec2::splat(BAR_ICON)), Icon::Plus, t.icon);
+        if nresp.clicked() {
+            pause_present(app);
+            app.run("file.new", json!({}));
+            app.ui.home = false;
+        }
     }
     let theme_r = theme_toggle(app, ui, t, flip(Rect::from_center_size(pos2(rect.max.x - end_w - 26.0, rect.center().y), Vec2::splat(BAR_BUTTON))));
     // The bell before the theme toggle, on its left (its right when mirrored).
@@ -927,6 +929,10 @@ fn close_tab(app: &mut FigApp, ui: &Ui, i: usize) {
 /// Without inset window buttons its divider continues the icon rail's edge below (a mirrored
 /// window has the rail on the right: no edge to continue).
 fn home_tab(app: &mut FigApp, ui: &mut Ui, t: &Tokens, x: f32, rect: Rect) -> f32 {
+    // No start screen where the page around the app keeps the files.
+    if app.host_files() {
+        return 0.0;
+    }
     // Window buttons at the left end push Home past the rail, so it keeps its own width there.
     let w = if app.ui.title_bar == TitleBar::Inset || app.ui.mirrored { 44.0 } else { (rect.min.x + crate::layers::RAIL_WIDTH - x).max(44.0) };
     let hr = crate::widgets::flip_rect(app.ui.mirrored, rect, Rect::from_min_size(pos2(x, rect.min.y), vec2(w, HEIGHT)));

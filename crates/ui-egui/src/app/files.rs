@@ -153,6 +153,12 @@ impl FigApp {
     }
 
     pub fn save(&mut self) {
+        // The page put this file in a live session: the session keeps every change as it is made.
+        if self.host_files() && self.session.live().doc_uid.is_some() {
+            let connected = matches!(self.session.live().status, figcraft_engine::live::Status::Live);
+            self.toast(if connected { i18n::tr("Changes are saved as you make them") } else { i18n::tr("Not saved: this file isn't connected") });
+            return;
+        }
         // A branch tab saves its main file.
         if self.has_native_path() {
             if let Some(r) = self.run("file.save", json!({})) {

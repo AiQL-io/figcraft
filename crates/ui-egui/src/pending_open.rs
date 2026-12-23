@@ -155,7 +155,8 @@ pub fn pending_opens(app: &mut FigApp, ctx: &egui::Context) {
             }
             let page = pending.target.as_ref().map(|t| (t.uid, t.page));
             let opened = pending.opened.take();
-            let result = run_pending(app, pending);
+            // The page's own file, which a page that keeps the files opens past what it refuses here.
+            let result = if opened.is_some() { app.run_for_host(command, pending.params) } else { run_pending(app, pending) };
             if result.is_some() && command == "file.open" {
                 app.ui.home = false;
             }
@@ -163,6 +164,9 @@ pub fn pending_opens(app: &mut FigApp, ctx: &egui::Context) {
                 let index = result.as_ref().filter(|_| command == "file.open").and_then(|r| r.get("index")?.as_u64());
                 let uid = index.and_then(|i| app.session.docs.get(usize::try_from(i).ok()?)).map(|d| d.uid);
                 opened(app, uid);
+                if let Some(uid) = uid {
+                    app.host_opened(uid);
+                }
             }
             if canvas {
                 let right = result.as_ref().and_then(|r| r.get("id")?.as_u64()).and_then(|id| {

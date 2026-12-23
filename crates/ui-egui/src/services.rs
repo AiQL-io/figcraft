@@ -67,6 +67,11 @@ pub trait Services {
     fn host_file(&self, _doc: u64) -> Option<String> {
         None
     }
+    /// The host page also decides which file is open and what happens to it (`?files=host`): this
+    /// app edits that one file ([`crate::FigApp::host_files`]).
+    fn host_files(&self) -> bool {
+        false
+    }
     /// A folder to write several files into.
     fn pick_folder(&mut self, _title: &str) -> DialogFuture {
         Box::pin(std::future::ready(None))

@@ -102,7 +102,7 @@ pub fn rail(app: &mut FigApp, ui: &mut Ui) -> bool {
     if lresp.hovered() || app.ui.main_menu {
         ui.painter().rect_filled(lr, CornerRadius::same(6), t.hover);
     }
-    icons::paint(ui.painter(), Rect::from_center_size(lr.center(), vec2(18.0, 18.0)), Icon::Logo, t.icon);
+    icons::paint(ui.painter(), Rect::from_center_size(lr.center(), vec2(18.0, 18.0)), if app.host_files() { Icon::Menu } else { Icon::Logo }, t.icon);
     let mut focused = lresp.has_focus();
     if lresp.clicked() {
         app.ui.main_menu = !app.ui.main_menu;
@@ -201,7 +201,8 @@ pub fn left_panel(app: &mut FigApp, ui: &mut Ui) {
         LeftTab::Agent => Some(tr("Agent")),
         LeftTab::Icons => Some(tr("Icons")),
         LeftTab::Shapes => Some(tr("More shapes")),
-        LeftTab::File => None,
+        // The page that keeps the file shows its name.
+        LeftTab::File => app.host_files().then(|| tr("Layers")),
     } {
         ui.painter().text(pos2(fx(head.min.x + 16.0), head.min.y + 24.0), align, title, semibold(13.0), t.text);
     } else {

@@ -679,6 +679,9 @@ pub enum TabClose {
 /// changes (a branch tab's edits are in its main file already), else after the unsaved-changes
 /// question ([`confirm_close_tab`]).
 pub(crate) fn ask_close_tab(app: &mut FigApp, i: usize) {
+    if app.host_refuses("file.close") {
+        return;
+    }
     let Some(d) = app.session.docs.get(i) else { return };
     if d.is_dirty() && d.branch_of.is_none() {
         app.ui.find = None;

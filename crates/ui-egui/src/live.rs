@@ -583,7 +583,8 @@ pub fn connection_banner(app: &mut FigApp, ctx: &egui::Context, canvas: Rect) ->
         let inner = strip.shrink2(vec2(12.0, 0.0));
         ui.scope_builder(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::right_to_left(egui::Align::Center)), |ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            if gone {
+            // A page that keeps the files has the file, and brings it back itself.
+            if gone && !app.host_files() {
                 dismiss = button(ui, tr("Dismiss"));
                 save = button(ui, tr("Save a copy…"));
             }
