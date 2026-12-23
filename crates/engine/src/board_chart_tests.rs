@@ -199,3 +199,14 @@ fn moments_and_steps_fill_an_ordinary_box() {
         }
     }
 }
+
+#[test]
+fn the_charts_of_a_page_are_listed_from_the_top_left() {
+    let mut s = board();
+    let made = [("pie", 600, 0, ""), ("bar", 0, 500, "from there"), ("line", 0, 0, "")]
+        .map(|(kind, x, y, source)| (chart(&mut s, json!({"kind": kind, "x": x, "y": y, "title": kind})), source));
+    s.execute("board.chartEdit", &json!({"id": made[1].0, "source": made[1].1})).unwrap();
+    let list = s.execute("board.charts", &json!({})).unwrap();
+    let said: Vec<_> = list["charts"].as_array().unwrap().iter().map(|c| (c["title"].as_str().unwrap(), c["source"].as_str().unwrap())).collect();
+    assert_eq!(said, [("line", ""), ("pie", ""), ("bar", "from there")]);
+}
