@@ -67,11 +67,16 @@ pub(super) fn base(kind: ChartKind) -> (f64, f64) {
 
 /// Chart `c` drawn in a box `w` × `h`.
 pub(super) fn draw(c: &Chart, w: f64, h: f64, measure: Measure) -> Vec<Part> {
-    let (bw, bh) = base(c.kind);
-    // One that can stand as well as lie is as large either way up.
-    let turned = matches!(c.kind, ChartKind::Timeline | ChartKind::Steps) && w < h * 1.4;
-    let (bw, bh) = if turned { (320.0, 480.0) } else { (bw, bh) };
-    let s = (w / bw).min(h / bh).clamp(0.2, 20.0);
+    let fits = |(bw, bh): (f64, f64)| (w / bw).min(h / bh);
+    let mut size = fits(base(c.kind));
+    let mut turned = false;
+    if matches!(c.kind, ChartKind::Timeline | ChartKind::Steps) {
+        // As large as its rows allow, lying or standing, whichever is larger.
+        let rows = c.rows().clamp(2, 4) as f64;
+        let (lying, standing) = (fits((180.0 * rows, 200.0)), fits((320.0, 80.0 + 95.0 * rows)));
+        (size, turned) = (lying.max(standing), standing > lying);
+    }
+    let s = size.clamp(0.2, 20.0);
     let mut d = Draw { parts: Vec::new(), measure, s, first: usize::from(c.color) };
     let pad = 20.0 * s;
     let mut r = Rect::new(pad, pad, (w - pad).max(pad + 1.0), (h - pad).max(pad + 1.0));
@@ -950,7 +955,7 @@ impl Draw<'_> {
             let text = self.fit(c.row_name(row), name, room);
             self.text(text, name, Ink::Text, Point::new(r.x0, middle - 2.0 * s), (0.0, 1.0));
             self.text(said, value, Ink::Text, Point::new(r.x1, middle - 2.0 * s), (1.0, 1.0));
-            let mut pill = |path: &mut BezPath, x1: f64| {
+            let pill = |path: &mut BezPath, x1: f64| {
                 path.extend(figcraft_geom::kurbo::RoundedRect::new(r.x0, y, x1, y + thick, thick / 2.0).path_elements(0.01));
             };
             pill(&mut track, r.x1);

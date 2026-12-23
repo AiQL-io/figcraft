@@ -182,3 +182,20 @@ fn a_chart_survives_the_file_and_refuses_what_it_cannot_hold() {
         assert!(s.execute("board.chart", &p).is_err(), "{p}");
     }
 }
+
+/// A timeline or steps in the box other charts have uses it: neither tiny nor in a corner.
+#[test]
+fn moments_and_steps_fill_an_ordinary_box() {
+    let mut s = board();
+    for kind in ["timeline", "steps"] {
+        for rows in 2..=6 {
+            let mut cells = vec![json!(["When", "What", "Note"])];
+            cells.extend((0..rows).map(|i| json!([format!("Part {i}"), "What happens then", "And a word on it"])));
+            let id = chart(&mut s, json!({"kind": kind, "cells": cells, "title": "A title", "width": 480, "height": 320}));
+            let doc = s.doc().unwrap();
+            let sizes: Vec<f64> = doc.node(id).unwrap().children.iter().filter_map(|n| Some(doc.node(*n)?.kind.text()?.style.font_size)).collect();
+            let least = sizes.iter().copied().fold(f64::INFINITY, f64::min);
+            assert!(least >= if rows > 4 { 6.5 } else { 9.0 }, "{kind} with {rows}: {sizes:?}");
+        }
+    }
+}
