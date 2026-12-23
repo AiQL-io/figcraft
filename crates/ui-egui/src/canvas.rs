@@ -24,7 +24,7 @@ pub(crate) use input::release_fields_for_press;
 mod outline;
 pub(crate) mod overlays;
 pub(crate) mod reflow;
-mod render;
+pub(crate) mod render;
 mod rulers;
 
 #[cfg(test)]

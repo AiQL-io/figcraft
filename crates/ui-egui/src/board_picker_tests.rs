@@ -24,10 +24,10 @@ fn board() -> Ui {
     u
 }
 
-/// The templates button: left of the Design panel's button at the board toolbar's right end.
+/// The templates button: left of the themes' and the Design panel's at the board toolbar's right end.
 fn templates_button(u: &Ui) -> Pos2 {
     let p = crate::toolbar::bar_rect(&u.app, &u.ctx);
-    pos2(p.max.x - 8.0 - 32.0 - 8.0 - 16.0, p.center().y)
+    pos2(p.max.x - 8.0 - 2.0 * (32.0 + 8.0) - 16.0, p.center().y)
 }
 
 fn count(u: &Ui, f: impl Fn(&BoardItem) -> bool) -> usize {

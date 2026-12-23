@@ -51,6 +51,7 @@ pub use boards::board_grid;
 pub use boards::board_mermaid;
 pub use boards::board_table;
 pub use boards::board_templates;
+pub use boards::board_theme;
 pub use boards::timer_music;
 pub use canvas::al_keys;
 pub use canvas::arc_handles;
@@ -352,6 +353,8 @@ mod board_tables_tests;
 mod board_tape_tests;
 #[cfg(test)]
 mod board_tests;
+#[cfg(test)]
+mod board_theme_tests;
 #[cfg(test)]
 mod board_timer_music_tests;
 #[cfg(test)]

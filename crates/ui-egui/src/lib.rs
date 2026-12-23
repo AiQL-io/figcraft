@@ -82,6 +82,8 @@ mod board_picker_tests;
 #[cfg(test)]
 mod board_stack_ui_tests;
 #[cfg(test)]
+mod board_themes_tests;
+#[cfg(test)]
 mod board_ui_tests;
 #[cfg(test)]
 mod bound_paint_chip_tests;
@@ -626,6 +628,7 @@ pub use panels::variable_ui;
 pub use panels::vector_panel;
 pub use panels::versions;
 use widgets::board_picker;
+use widgets::board_themes;
 pub use widgets::colorpicker;
 pub use widgets::field_math;
 pub use widgets::font_preview;

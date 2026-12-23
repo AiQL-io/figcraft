@@ -222,6 +222,8 @@ icons! {
     /// Board templates: a board laid out in blocks, a note and lines of text. A table: a grid.
     /// The table bar's rows and columns: a strip with a plus or a minus beyond its end.
     Templates,
+    /// Board themes: a painter's palette.
+    Palette,
     Table,
     AddRow,
     RemoveRow,

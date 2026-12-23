@@ -116,11 +116,11 @@ pub use items::{CONNECTED_GAP, connected_place};
 pub use items::{STICKY_TEXT_SIZE, edit_text, owner_of_text, text_of};
 use items::{add_connected, ink_cmd, next_sticky, shape_cmd, stamp_cmd, sticky_cmd};
 pub(crate) use items::{add_text, soft_shadow};
+pub(crate) use mindmap::{BRANCH, hidden_by_fold, set_visible, settle_mind_maps};
 pub use mindmap::{
     MIND_IMAGE_MAX, MIND_MAX_PASTED, MindFold, MindSides, OutlineRow, OutlineStep, mind_child_sides, mind_fold, mind_folded_nodes, mind_has_image,
     mind_image_of, mind_node_target, mind_outline, mind_sibling, mind_sides, outline_drop, outline_step, pasted_topics,
 };
-pub(crate) use mindmap::{hidden_by_fold, set_visible, settle_mind_maps};
 pub(crate) use reshape::path_handle_at;
 pub use reshape::{bend_of, selected_connector_handles};
 pub(crate) use stack::settle_stacks;
@@ -140,9 +140,9 @@ const STICKY_GAP: f64 = 24.0;
 pub const SHAPE: f64 = 160.0;
 /// Text on board objects, and the author line under a sticky's note.
 pub(crate) const INK: Color = Color::from_rgb8_const(0x1E, 0x1E, 0x1E);
-const AUTHOR_INK: Color = Color::from_rgb8_const(0x5C, 0x5A, 0x55);
+pub(crate) const AUTHOR_INK: Color = Color::from_rgb8_const(0x5C, 0x5A, 0x55);
 /// Connectors' default colour and weight.
-const LINE: Color = Color::from_rgb8_const(0x3A, 0x39, 0x36);
+pub(crate) const LINE: Color = Color::from_rgb8_const(0x3A, 0x39, 0x36);
 const LINE_WEIGHT: f64 = 2.0;
 /// Marker and highlighter strokes: (weight, opacity).
 const MARKER: (f64, f32) = (4.0, 1.0);
@@ -768,7 +768,7 @@ fn color_param(cmd: &str, p: &Value) -> Result<Option<Color>> {
 }
 
 /// The deeper shade of a board colour lines are drawn in (light tints are too faint as lines).
-fn line_shade(c: Color) -> Color {
+pub(crate) fn line_shade(c: Color) -> Color {
     let palette = BOARD_COLORS.iter().any(|(_, b)| *b == c);
     if palette { Color::new(c.r * 0.55, c.g * 0.55, c.b * 0.55, c.a) } else { c }
 }

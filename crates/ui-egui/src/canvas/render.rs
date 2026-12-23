@@ -139,7 +139,7 @@ pub(super) fn request_render(
     let outlined = if ds.view.outlines_selection { ds.selection.clone() } else { vec![] };
     let proof = ds.view.proof_srgb && !doc.color_profile.is_srgb();
     let outline_extras = figcraft_render::Outline { hidden: ds.view.outline_hidden, bounds: ds.view.outline_bounds, light: false };
-    let dark_sections = crate::theme::Tokens::get(ctx).dark;
+    let dark_sections = crate::theme::Tokens::get(ctx).dark && dark_page(&doc, ds.page);
     // Render beyond the visible viewport. During a pan the previous texture then still covers
     // the screen while the worker renders newly exposed content. Request a new buffer before the
     // visible area reaches its edge, rather than exposing an empty strip each pointer move.
@@ -220,6 +220,12 @@ fn cached_render_covers(buffer_origin: (f64, f64), buffer_size: (u32, u32), view
 /// multiply the pixel count several-fold on a narrow or small viewport.
 fn overscan_margin(width: u32, height: u32, max_texture_side: u32) -> u32 {
     width.min(height).saturating_div(8).min(128).min(max_texture_side.saturating_sub(width.max(height)) / 2)
+}
+
+/// Whether `page` is dark, so its sections go dark with the interface. A light page (a board's,
+/// whatever the interface) keeps them light: what is written on them is dark.
+pub(crate) fn dark_page(doc: &figcraft_doc::Document, page: figcraft_doc::NodeId) -> bool {
+    matches!(doc.node(page).map(|n| &n.kind), Some(figcraft_doc::NodeKind::Page { background, .. }) if background.is_dark())
 }
 
 #[cfg(test)]
