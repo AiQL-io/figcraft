@@ -189,6 +189,11 @@ impl BoardTheme {
             _ if i == 0 => return self.surface,
             _ => self.text,
         };
+        self.tint(color)
+    }
+
+    /// The surface with a little of `color`, as much as text still reads on.
+    fn tint(&self, color: Color) -> Color {
         until(self.surface.lerp(color, 0.2), self.surface, |c| c.contrast(self.text) >= TEXT_CONTRAST && c.contrast(self.weak()) >= LINE_CONTRAST)
     }
 }
@@ -197,9 +202,9 @@ impl BoardTheme {
 /// yellow, green, blue, violet.
 const SECTION_BOARD_COLOR: [Option<usize>; 8] = [None, None, Some(2), Some(1), Some(0), Some(6), Some(5), Some(4)];
 
-/// The paler tints the templates' sections have, and the preset each takes its themed colour from.
+/// The paler tints the templates' sections have, and the board colour of the stickies in them.
 const TEMPLATE_TINTS: [(Color, usize); 3] =
-    [(Color::from_rgb8_const(0xEA, 0xF6, 0xE1), 5), (Color::from_rgb8_const(0xFC, 0xE8, 0xEF), 2), (Color::from_rgb8_const(0xE6, 0xF0, 0xFC), 6)];
+    [(Color::from_rgb8_const(0xEA, 0xF6, 0xE1), 6), (Color::from_rgb8_const(0xFC, 0xE8, 0xEF), 3), (Color::from_rgb8_const(0xE6, 0xF0, 0xFC), 5)];
 
 /// What a variable holds: a colour, a corner radius or a font.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -328,7 +333,7 @@ impl Slot {
             Self::On(i) => t.ink(i),
             Self::Soft(i) => until(t.ink(i).lerp(t.color(i), 0.25), t.ink(i), |c| c.contrast(t.color(i)) >= TEXT_CONTRAST),
             Self::Section(i) => t.section(i),
-            Self::Tint(i) => t.section(TEMPLATE_TINTS.get(i).map_or(0, |c| c.1)),
+            Self::Tint(i) => TEMPLATE_TINTS.get(i).map_or(t.surface, |c| t.tint(t.color(c.1))),
             Self::NoteCorner => return VariableValue::Number(note),
             Self::TableCorner | Self::CardCorner | Self::SectionCorner => return VariableValue::Number(card),
             Self::Heading => return VariableValue::String(t.heading_font.into()),
