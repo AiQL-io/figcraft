@@ -4,7 +4,8 @@
 
 use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use figcraft_doc::{
-    BOARD_COLORS, BoardItem, BoardShape, ChartKind, CodeLanguage, NodeId, NodeKind, Routing, StackLayout, Stamp, Sticker, StrokeCap, TapePattern,
+    BOARD_COLORS, BoardItem, BoardShape, ChartKind, CodeLanguage, MapShow, NodeId, NodeKind, Routing, StackLayout, Stamp, Sticker, StrokeCap,
+    TapePattern,
 };
 use figcraft_engine::ToolId;
 use figcraft_engine::board::{BoardTool, MindSides, STICKY_SIZES, TEXT_SIZES};
@@ -215,7 +216,10 @@ struct Has {
     chart: Option<(NodeId, ChartKind)>,
     /// One diagram selected: the bar offers its text.
     diagram: Option<NodeId>,
-    /// The colours are a chart's or a diagram's.
+    /// One map selected, what it shows, and whether it is of streets: what it shows and where, and
+    /// its places.
+    map: Option<(NodeId, MapShow, bool)>,
+    /// The colours are a chart's, a diagram's or a map's.
     drawn: bool,
     /// One layer with an image fill selected: the bar offers to crop it (`image.crop`).
     crop: Option<NodeId>,
@@ -301,6 +305,11 @@ fn has(app: &FigApp) -> Option<Has> {
                 h.drawn = true;
                 h.diagram = (ds.selection.len() == 1).then_some(n.id);
             }
+            Some(BoardItem::Map(m)) => {
+                h.color = true;
+                h.drawn = true;
+                h.map = (ds.selection.len() == 1).then_some((n.id, m.show, m.streets));
+            }
             Some(BoardItem::Table) => {
                 h.table = true;
                 h.color = true;
@@ -321,7 +330,10 @@ fn has(app: &FigApp) -> Option<Has> {
                 }
             }
             None if ds.selection.len() == 1 && n.kind.is_shape() && figcraft_engine::cmd::image::top_image_fill(n).is_some() => h.crop = Some(n.id),
-            Some(BoardItem::Stamp { .. } | BoardItem::Sticker { .. } | BoardItem::Link { .. } | BoardItem::StackCount) | None => {}
+            Some(
+                BoardItem::Stamp { .. } | BoardItem::Sticker { .. } | BoardItem::Link { .. } | BoardItem::StackCount | BoardItem::MapLayer { .. },
+            )
+            | None => {}
         }
     }
     h.only_lines = h.connector.is_some() && !others;
@@ -395,6 +407,9 @@ impl Has {
         if self.diagram.is_some() {
             w += OPEN_W;
         }
+        if let Some((.., streets)) = self.map {
+            w += crate::board_charts::map_part_w(streets);
+        }
         if self.mind.is_some() {
             w += MIND_W + PART_END;
         }
@@ -427,7 +442,7 @@ pub fn show(app: &mut FigApp, ctx: &egui::Context) {
     }
     let Some(h) = has(app) else { return };
     // A chart's data window has its settings too, and the bar would lie across it or a diagram's.
-    if h.diagram.is_some_and(|id| app.ui.diagram_text.as_ref().is_some_and(|d| d.id == id)) {
+    if h.diagram.or(h.map.map(|m| m.0)).is_some_and(|id| app.ui.diagram_text.as_ref().is_some_and(|d| d.id == id)) {
         return;
     }
     if h.chart.is_some_and(|(id, _)| app.ui.chart_data.as_ref().is_some_and(|d| d.id == id)) {
@@ -482,6 +497,9 @@ pub fn show(app: &mut FigApp, ctx: &egui::Context) {
         }
         if let Some(chart) = h.chart {
             crate::board_charts::chart_part(app, ui, chart, pos2(x, cy), &t);
+        }
+        if let Some(map) = h.map {
+            crate::board_charts::map_part(app, ui, map, pos2(x, cy), &t);
         }
         if let Some(id) = h.diagram
             && crate::board_charts::edit_button(ui, pos2(x, cy), "bb_diagram_text", tr("Edit text"), &t)

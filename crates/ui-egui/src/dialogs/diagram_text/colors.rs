@@ -82,6 +82,20 @@ pub(crate) fn parts(source: &str) -> Vec<(Range<usize>, Part)> {
     out
 }
 
+/// The stretches of a map's places with a colour of their own: where a place is, and its value.
+fn places(text: &str) -> Vec<(Range<usize>, Part)> {
+    let (mut out, mut at) = (Vec::new(), 0);
+    for line in text.split_inclusive('\n') {
+        let end = line.trim_end().len();
+        let colon = line.rfind(':').unwrap_or(end);
+        let open = line.get(..colon).and_then(|n| n.rfind('(')).unwrap_or(colon);
+        out.extend([(at..at + open, Part::Label), (at + open..at + colon, Part::Arrow), (at + colon..at + end, Part::Number)]);
+        at += line.len();
+    }
+    out.retain(|p| !p.0.is_empty());
+    out
+}
+
 struct Line<'a> {
     text: &'a str,
     /// Where the line starts in the whole text.
@@ -185,8 +199,8 @@ pub(crate) fn color(part: Part, t: &Tokens) -> Color32 {
     }
 }
 
-/// `source` with its colours, for the field. `wrong` is the line that can't be read, counted from 1.
-pub(crate) fn job(source: &str, wrong: Option<usize>, t: &Tokens, wrap: f32) -> LayoutJob {
+/// `source`, a diagram's text or a `map`'s places, with its colours, for the field. `wrong` is the line that can't be read, counted from 1.
+pub(crate) fn job(source: &str, map: bool, wrong: Option<usize>, t: &Tokens, wrap: f32) -> LayoutJob {
     let format = |color: Color32| TextFormat::simple(FontId::monospace(12.0), color);
     let mut job = LayoutJob::default();
     let bad: Range<usize> = wrong
@@ -210,7 +224,7 @@ pub(crate) fn job(source: &str, wrong: Option<usize>, t: &Tokens, wrap: f32) -> 
         }
     };
     let mut at = 0;
-    for (r, part) in parts(source) {
+    for (r, part) in if map { places(source) } else { parts(source) } {
         put(at..r.start, t.text);
         at = r.end;
         put(r, color(part, t));
@@ -251,7 +265,7 @@ mod tests {
             for head in ["", "erDiagram\n", "gantt\n", "sequenceDiagram\n"] {
                 let s = format!("{head}{}", &whole[..end]);
                 for wrong in [None, Some(0), Some(2), Some(99)] {
-                    assert_eq!(job(&s, wrong, &Tokens::dark(), 100.0).text, s);
+                    assert!([true, false].iter().all(|map| job(&s, *map, wrong, &Tokens::dark(), 100.0).text == s), "{s:?}");
                 }
                 assert!(parts(&s).windows(2).all(|w| w[0].0.end <= w[1].0.start), "{s:?}");
             }
@@ -261,7 +275,7 @@ mod tests {
     #[test]
     fn only_the_line_that_is_wrong_is_underlined() {
         let s = "flowchart LR\n  A --> B\n  A --> [";
-        let j = job(s, Some(3), &Tokens::light(), 100.0);
+        let j = job(s, false, Some(3), &Tokens::light(), 100.0);
         let under: String =
             j.sections.iter().filter(|x| x.format.underline.width > 0.0).map(|x| &j.text[x.byte_range.start.0..x.byte_range.end.0]).collect();
         assert_eq!(under, "A --> [");

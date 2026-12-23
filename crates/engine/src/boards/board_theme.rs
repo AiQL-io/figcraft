@@ -640,7 +640,7 @@ fn place_of(doc: &Document, id: NodeId) -> Option<Place> {
         Some(BoardItem::Link { .. } | BoardItem::Label { .. }) => Some(Place::Card),
         Some(BoardItem::MindNode { .. }) => Some(Place::Text),
         // Its drawing is made in the theme's look.
-        Some(BoardItem::Chart(_) | BoardItem::Diagram(_)) => n.board.is_some().then_some(Place::Card),
+        Some(BoardItem::Chart(_) | BoardItem::Diagram(_) | BoardItem::Map(_)) => n.board.is_some().then_some(Place::Card),
         Some(_) => None,
         None => {
             let open = |i: &NodeId| doc.node(*i).is_some_and(|n| n.is_page() || matches!(n.kind, NodeKind::Section { .. }));
@@ -843,7 +843,7 @@ fn bind_corner(doc: &mut Document, id: NodeId) {
     let slot = match &n.board {
         Some(BoardItem::Sticky { .. }) => Slot::NoteCorner,
         Some(BoardItem::Table) => Slot::TableCorner,
-        Some(BoardItem::Link { .. } | BoardItem::Chart(_) | BoardItem::Diagram(_)) => Slot::CardCorner,
+        Some(BoardItem::Link { .. } | BoardItem::Chart(_) | BoardItem::Diagram(_) | BoardItem::Map(_)) => Slot::CardCorner,
         None if matches!(n.kind, NodeKind::Section { .. }) => Slot::SectionCorner,
         _ => return,
     };

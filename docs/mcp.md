@@ -1391,6 +1391,18 @@ one undo step and returns the ids it made:
   whether a text can be drawn and changes nothing; `board.diagramData {id?}` reads a diagram's text;
   `board.diagramEdit {id?, source?, color?}` changes it, and the card grows or shrinks to fit. For
   shapes to move one by one, use `board.mermaid`.
+- `board.map {show?, places?, text?, title?, area?, base?, color?, x?, y?, width?, height?, parent?, edit?}`
+  → `{id, places, outside, width, height}`: a map on one card in the board's theme. `show` is `pins`
+  (default), `bubbles` (as large as their values) or `countries` (shaded by theirs). A place is a name
+  or `{name, lat?, lon?, value?}`; countries and 7,000 cities are found by name (`Portland, Maine` says
+  which), others need `lat` and `lon`, and an unknown name is refused by name. `text` lists them
+  instead, a line each: `Berlin: 120`, `Office (52.52, 13.40): 12`. `area` is a part of the world
+  (`Europe`), a country, a city or `{west, south, east, north}`; without it the map shows what the
+  places need, and `outside` names places a given area leaves out. `base` draws streets instead of
+  countries: `{layers: [{name, paths}], names?, credit}` for the `area` given, 30,000 points at most;
+  its credit stays on the map. `board.mapEdit {id?, …}` changes any of it, `board.mapData {id?}`
+  reads it, `board.mapPlaces {query}` finds places the editor knows, and `board.mapCheck {text}` says
+  whether places can be read and changes nothing.
 - `board.mermaid {source, x?, y?}` → `{direction, ids, nodes: {diagram id: layer id}, connectors}`
   (the `mermaid_to_board` tool): a Mermaid flowchart (`flowchart` or `graph`, then `TD`, `TB`, `BT`,
   `LR` or `RL`) placed as shapes with text joined by connectors, ranked along its direction (top-left

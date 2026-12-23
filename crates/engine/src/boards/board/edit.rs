@@ -102,6 +102,11 @@ pub(super) fn set_color(s: &mut Session, p: &Value) -> Result<Value> {
                 d.color = color;
                 doc.get_mut(id)?.board = Some(BoardItem::Diagram(d));
             }
+            BoardItem::Map(mut m) => {
+                let Some(color) = chart_color else { continue };
+                m.color = color;
+                doc.get_mut(id)?.board = Some(BoardItem::Map(m));
+            }
             BoardItem::Sticky { .. } => doc.get_mut(id)?.fills = vec![Paint::solid(color)],
             BoardItem::Shape { .. } => {
                 let Some(outline) = doc.get(id)?.children.first().copied() else { continue };
@@ -134,6 +139,7 @@ pub(super) fn set_color(s: &mut Session, p: &Value) -> Result<Value> {
             | BoardItem::Table
             | BoardItem::CodeBlock { .. }
             | BoardItem::Link { .. }
+            | BoardItem::MapLayer { .. }
             | BoardItem::StackCount => continue,
         }
         changed.push(id);

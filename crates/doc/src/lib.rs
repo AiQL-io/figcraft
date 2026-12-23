@@ -13,6 +13,7 @@ pub mod board;
 mod board_chart;
 mod board_code;
 mod board_diagram;
+mod board_map;
 mod board_mindmap;
 mod board_route;
 mod board_shape_sets;
@@ -50,6 +51,7 @@ pub use board::*;
 pub use board_chart::*;
 pub use board_code::*;
 pub use board_diagram::*;
+pub use board_map::*;
 pub use board_mindmap::{MIND_GAP_X, MIND_GAP_Y, MIND_MAX_DEPTH, MIND_MAX_NODES, MindBox, mind_layout, mind_layout_down};
 pub use board_route::{
     END_GAP, MAX_RUNS, RouteEnd, attach_points, attached_sides, path_handles, reshaped, restyled, route_along, route_around, route_points,

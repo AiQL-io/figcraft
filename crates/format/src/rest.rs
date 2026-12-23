@@ -869,6 +869,12 @@ impl<'a> Ctx<'a> {
             Some("diagram") if frame => {
                 serde_json::from_value::<figcraft_doc::Diagram>(b.clone()).ok().map(|d| figcraft_doc::BoardItem::Diagram(d.tidied()))
             }
+            Some("map") if frame => {
+                serde_json::from_value::<figcraft_doc::BoardMap>(b.clone()).ok().map(|m| figcraft_doc::BoardItem::Map(Box::new(m.tidied())))
+            }
+            Some("mapLayer") if matches!(n.kind, NodeKind::Vector { .. }) => {
+                text(b, "layer").map(|l| figcraft_doc::BoardItem::MapLayer { layer: l.chars().take(32).collect() })
+            }
             Some("table") if frame => Some(figcraft_doc::BoardItem::Table),
             Some("mindNode") if frame => {
                 let folded = b.get("folded").and_then(Value::as_bool) == Some(true);

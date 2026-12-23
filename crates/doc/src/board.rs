@@ -126,6 +126,12 @@ pub enum BoardItem {
     Chart(crate::Chart),
     /// A diagram: a card holding what its text is drawn as, made again as a chart's is.
     Diagram(crate::Diagram),
+    /// A map: a card holding its own shapes ([`BoardItem::MapLayer`]) and, drawn over them as a
+    /// chart's marks are, its places.
+    Map(Box<crate::BoardMap>),
+    /// One of a map's own shapes (its land, water or roads, by the name `layer`): a vector in the
+    /// map's units, kept as it was made; the map gives it its place and paint.
+    MapLayer { layer: String },
 }
 
 impl BoardItem {
@@ -147,6 +153,7 @@ impl BoardItem {
                 | BoardItem::Stack { .. }
                 | BoardItem::Chart(_)
                 | BoardItem::Diagram(_)
+                | BoardItem::Map(_)
         )
     }
 
@@ -237,6 +244,8 @@ impl BoardItem {
             BoardItem::StackCount => "stackCount",
             BoardItem::Chart(_) => "chart",
             BoardItem::Diagram(_) => "diagram",
+            BoardItem::Map(_) => "map",
+            BoardItem::MapLayer { .. } => "mapLayer",
         }
     }
 }
