@@ -129,6 +129,12 @@ fn import_dropped(app: &mut FigApp, ctx: &egui::Context, hover_pos: Option<egui:
     for f in dropped {
         let path = f.path().to_path_buf();
         if crate::is_document(&path) {
+            if app.host_files() {
+                // It would open instead of the page's file.
+                let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                app.toast(crate::i18n::trf("{name} wasn't opened: files are managed on the page this editor is in", &[("name", &name)]));
+                continue;
+            }
             crate::pending_open::open_dropped(app, &f);
             continue;
         }

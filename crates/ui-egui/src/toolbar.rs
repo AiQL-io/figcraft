@@ -581,7 +581,7 @@ fn help_button(app: &mut FigApp, ui: &mut Ui, canvas: Rect, covered: Rect, t: &T
             (tr("Check for updates…"), "help.checkForUpdates"),
             (tr("About FigCraft"), "help.about"),
         ] {
-            if c == "help.checkForUpdates" && !checks {
+            if c == "help.checkForUpdates" && !checks || app.host_keeps_action(c) {
                 continue;
             }
             if crate::right::menu_item(ui, l, crate::shortcuts::shortcut(c).unwrap_or("")) {

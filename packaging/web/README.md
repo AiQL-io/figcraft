@@ -201,6 +201,26 @@ In host mode the app starts with no document (the home screen), so the page send
 and guards leaving the page while changes are unsaved. `&author=` on the URL names the user for
 comments and board notes.
 
+### Files managed by the page (`&files=host`)
+
+A page that keeps the files itself, where the user already opened this one, adds `&files=host` to
+the iframe's URL (it counts only in host mode). FigCraft then edits that one file:
+
+- New, open, recent, close, rename, duplicate, revert, branches, new windows, joining, sharing and
+  publishing are refused, from the menus, the keys, the Actions palette and the panels alike, and are not
+  shown. So are Save As, whole-file exports, the start screen, the file's name and tabs, and the
+  pages about the app (help page, getting started, updates, About). The Export section of a
+  selected layer, Import, pictures and version history stay.
+- A document dropped on the canvas is refused with a message; pictures, SVG and CSV still go in.
+- A later `figcraft:open` takes the place of the open file, so the page sends it only once the one
+  before is stored. Until the first file arrives the window is empty.
+- Save works as before for a file the page sent. In a live session it says that changes are saved
+  as they are made (or that the file isn't connected).
+- The tab bar comes back while a presentation is open, and when a session that reconnected left the user's own
+  version beside the file.
+- The page isn't held to any of this: over `window.figcraft` it can still run `collab.join`,
+  `file.saveAs {data: true}`, `file.export` and the rest.
+
 ### Confirmed saves
 
 By default a file counts as saved as soon as the app posts it, so a page that fails to store it

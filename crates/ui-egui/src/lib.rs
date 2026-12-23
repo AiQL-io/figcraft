@@ -259,6 +259,8 @@ mod home_recents_tests;
 #[cfg(test)]
 mod home_tests;
 #[cfg(test)]
+mod host_files_tests;
+#[cfg(test)]
 mod host_save_tests;
 #[cfg(test)]
 mod icon_button_size_tests;

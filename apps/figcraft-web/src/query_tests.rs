@@ -1,7 +1,7 @@
-//! `#join=`, `?control` and `?save=managed` in the page's URL, and the server the page names for
+//! `#join=`, `?control`, `?save=managed` and `?files=host` in the page's URL, and the server the page names for
 //! itself.
 
-use crate::query::{confirms_saves, control, join_link, page_server};
+use crate::query::{confirms_saves, control, host_files, join_link, page_server};
 
 #[test]
 fn join_takes_the_rest_of_the_fragment() {
@@ -95,4 +95,12 @@ fn confirmed_saves_are_opt_in() {
         assert!(!confirms_saves(search, None), "{search:?}");
     }
     assert!(!confirms_saves("?host=parent", Some("auto")));
+}
+
+#[test]
+fn a_page_keeps_the_files_only_when_it_says_so() {
+    assert!(host_files("?host=parent&control&files=host"));
+    for search in ["", "?host=parent", "?files", "?files=", "?files=hosted", "?xfiles=host"] {
+        assert!(!host_files(search), "{search:?}");
+    }
 }

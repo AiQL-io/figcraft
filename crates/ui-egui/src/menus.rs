@@ -99,7 +99,7 @@ pub(crate) fn copy_file_id(app: &mut FigApp, uid: u64) {
 /// Run a menu, shortcut or palette action by id: actions that need the UI (dialogs, panels, the
 /// clipboard) are handled here, the rest go to the engine.
 pub fn invoke(app: &mut FigApp, id: &str) {
-    if dev_mode_refuses(app, id) {
+    if app.host_refuses(id) || dev_mode_refuses(app, id) {
         return;
     }
     match id {
@@ -572,7 +572,7 @@ fn menu_level(app: &mut FigApp, ui: &mut Ui, prefix: &str) -> bool {
                 }
                 continue;
             }
-            if platform_hides(m.id) {
+            if platform_hides(m.id) || app.host_keeps_action(m.id) {
                 continue;
             }
             last_sep = false;
