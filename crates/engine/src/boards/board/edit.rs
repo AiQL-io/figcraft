@@ -86,10 +86,17 @@ pub(super) fn set_color(s: &mut Session, p: &Value) -> Result<Value> {
     require(s, cmd)?;
     let ids = req_targets(cmd, s, p)?;
     let color = color_param(cmd, p)?.ok_or_else(|| bad(cmd, "`color` is required"))?;
+    let chart_color = crate::board_chart::color_index(s, color);
     let doc = s.doc_mut()?;
     let mut changed = Vec::new();
     for (id, item) in items(doc, &ids) {
         match item {
+            // Its first series takes the chart colour that goes by this one.
+            BoardItem::Chart(mut c) => {
+                let Some(color) = chart_color else { continue };
+                c.color = color;
+                doc.get_mut(id)?.board = Some(BoardItem::Chart(c));
+            }
             BoardItem::Sticky { .. } => doc.get_mut(id)?.fills = vec![Paint::solid(color)],
             BoardItem::Shape { .. } => {
                 let Some(outline) = doc.get(id)?.children.first().copied() else { continue };
@@ -131,7 +138,7 @@ pub(super) fn set_color(s: &mut Session, p: &Value) -> Result<Value> {
         changed.push(cell);
     }
     if changed.is_empty() {
-        return Err(bad(cmd, "select stickies, shapes, connectors, ink, tape, mind map nodes or table cells"));
+        return Err(bad(cmd, "select stickies, shapes, connectors, ink, tape, mind map nodes, charts (in a board colour) or table cells"));
     }
     Ok(json!({"ids": changed}))
 }

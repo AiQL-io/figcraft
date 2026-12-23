@@ -558,7 +558,7 @@ fn obstacles(doc: &Document, c: &Connector) -> Vec<Rect> {
 
 /// A board object an elbow connector goes around (#1707).
 fn is_obstacle(b: Option<&BoardItem>) -> bool {
-    matches!(b, Some(BoardItem::Sticky { .. } | BoardItem::Shape { .. } | BoardItem::CodeBlock { .. } | BoardItem::Table))
+    matches!(b, Some(BoardItem::Sticky { .. } | BoardItem::Shape { .. } | BoardItem::CodeBlock { .. } | BoardItem::Table | BoardItem::Chart(_)))
 }
 
 /// Connector `c`'s ends as they are now.

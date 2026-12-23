@@ -121,6 +121,9 @@ pub enum BoardItem {
     /// What a [`BoardItem::Stack`] makes to count its stickies: its badge (a frame) and the number
     /// in it (a text). The stack keeps nothing else in its badge.
     StackCount,
+    /// A chart or figure: a card holding what its table is drawn as (vectors and texts, made
+    /// again whenever the table, the look or the card's size changes).
+    Chart(crate::Chart),
 }
 
 impl BoardItem {
@@ -140,6 +143,7 @@ impl BoardItem {
                 | BoardItem::Link { .. }
                 | BoardItem::Tape { .. }
                 | BoardItem::Stack { .. }
+                | BoardItem::Chart(_)
         )
     }
 
@@ -228,6 +232,7 @@ impl BoardItem {
             BoardItem::Tape { .. } => "tape",
             BoardItem::Stack { .. } => "stack",
             BoardItem::StackCount => "stackCount",
+            BoardItem::Chart(_) => "chart",
         }
     }
 }
