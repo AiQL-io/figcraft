@@ -89,6 +89,12 @@ pub fn control(search: &str, data_control: bool) -> bool {
     data_control || search.strip_prefix('?').unwrap_or(search).split('&').any(|entry| entry.split('=').next() == Some("control"))
 }
 
+/// Whether the host page keeps the files (`figcraft_ui_egui`'s `Services::host_files`): `search`
+/// (`location.search`, with or without its `?`) has exactly `files=host`. It counts only in host mode.
+pub fn host_files(search: &str) -> bool {
+    search.strip_prefix('?').unwrap_or(search).split('&').any(|entry| entry == "files=host")
+}
+
 /// Whether the host confirms saves ([`crate::host_saves`]): `search` (`location.search`, with or
 /// without its `?`) has exactly `save=managed`, or the canvas has `data-save="managed"` (a page
 /// running FigCraft in its own document). Without either, a file counts as saved once it is

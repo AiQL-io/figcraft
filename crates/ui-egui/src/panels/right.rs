@@ -141,9 +141,9 @@ impl FigApp {
 }
 
 /// Whether this app can share a file: a page whose site named no server for it (`pref.publishServer`
-/// empty) can't, and shows no Share button. The desktop app can always host a file itself.
+/// empty) can't, and shows no Share button; nor does one whose host page keeps the files. The desktop app can always host a file itself.
 pub(crate) fn can_share(app: &FigApp) -> bool {
-    !cfg!(target_arch = "wasm32") || !app.session.prefs.publish_server.trim().is_empty()
+    !app.host_files() && (!cfg!(target_arch = "wasm32") || !app.session.prefs.publish_server.trim().is_empty())
 }
 
 /// The Share button's width: as wide as its label needs (longer in some languages).

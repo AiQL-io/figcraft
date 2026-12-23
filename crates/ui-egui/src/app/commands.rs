@@ -35,6 +35,14 @@ impl FigApp {
     }
 
     fn run_command(&mut self, id: &str, params: &Value) -> figcraft_engine::Result<Value> {
+        if self.host_keeps(id) {
+            return Err(Self::kept_by_host(id));
+        }
+        self.execute_command(id, params)
+    }
+
+    /// [`Self::run_command`] whoever keeps the files.
+    fn execute_command(&mut self, id: &str, params: &Value) -> figcraft_engine::Result<Value> {
         let layers_generation = self.session.clipboard.layers_generation;
         let r = self.session.execute(id, params);
         self.clear_comment_draft_after_tool_set(id, r.is_ok());
@@ -107,7 +115,18 @@ impl FigApp {
     /// [`run`](Self::run) for something the user did (a dialog, a drop, a paste, a recent file):
     /// a file it imports shows its import report. Programmatic calls use `run` and never open one.
     pub fn run_user(&mut self, id: &str, params: Value) -> Option<Value> {
-        match self.run_command(id, &params) {
+        let result = self.run_command(id, &params);
+        self.user_result(id, params, result)
+    }
+
+    /// [`run_user`](Self::run_user) for a file the host page sent.
+    pub(crate) fn run_for_host(&mut self, id: &str, params: Value) -> Option<Value> {
+        let result = self.execute_command(id, &params);
+        self.user_result(id, params, result)
+    }
+
+    fn user_result(&mut self, id: &str, params: Value, result: figcraft_engine::Result<Value>) -> Option<Value> {
+        match result {
             Ok(result) => {
                 self.user_ran(id, params, &result);
                 Some(result)
@@ -162,7 +181,7 @@ impl FigApp {
     /// [`Session::waiting_for`] tells the panels to show that it's on its way.
     pub fn run_background(&mut self, ctx: &egui::Context, id: &str, params: Value, done: Done) {
         self.waiting.retain(|(c, _)| c != id);
-        let r = self.session.start_background(id, params);
+        let r = if self.host_keeps(id) { Err(Self::kept_by_host(id)) } else { self.session.start_background(id, params) };
         self.handle_ui_requests();
         match r {
             Ok(Some(v)) => done(self, ctx, v),
@@ -223,7 +242,8 @@ impl FigApp {
 
     /// Act on UI requests queued by commands (dialogs, panels).
     pub fn handle_ui_requests(&mut self) {
-        let reqs = std::mem::take(&mut self.session.ui_requests);
+        let mut reqs = std::mem::take(&mut self.session.ui_requests);
+        reqs.retain(|r| !self.host_keeps_request(&r.kind));
         for r in reqs {
             match r.kind.as_str() {
                 "dialog.about" => {

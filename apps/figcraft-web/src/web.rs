@@ -483,6 +483,9 @@ impl Services for WebServices {
         }
         if self.download(name, bytes) { Delivery::Saved } else { Delivery::Refused }
     }
+    fn host_files(&self) -> bool {
+        self.host.is_some() && crate::query::host_files(&query())
+    }
     fn host_file(&self, doc: u64) -> Option<String> {
         self.host.as_ref()?.host_file(doc)
     }

@@ -14,6 +14,9 @@ pub(crate) fn file_saved(app: &mut FigApp, result: &Value) {
             "Saved {name}. Some fonts may be missing from the file's font record: text is bound to font variables in too many mode combinations.",
             &[("name", &result_file_name(result))],
         ));
+    } else if app.host_files() {
+        // The page names the file.
+        app.toast(crate::i18n::tr("Saved"));
     } else {
         app.toast(trf("Saved {name}", &[("name", &result_file_name(result))]));
     }
