@@ -142,6 +142,28 @@ fn the_circle_stays_where_it_was_put_on_its_element() {
 }
 
 #[test]
+fn a_circle_nobody_placed_keeps_off_the_text() {
+    let mut s = board();
+    let mut place = |cmd: &str, p: Value| {
+        let id = make(&mut s, cmd, p);
+        s.execute("board.elementLink", &json!({"id": id, "url": URL})).unwrap();
+        let (b, c) = (s.doc().unwrap().world_bounds(id).unwrap(), at(&s, id));
+        ((c.x - b.x0) / b.width(), (c.y - b.y0) / b.height())
+    };
+    let is = |(u, v): (f64, f64), (x, y): (f64, f64)| (u - x).abs() < 0.001 && (v - y).abs() < 0.001;
+    let (middle, near_corner, corner) = ((0.5, 0.5), (0.9, 0.1), (1.0, 0.0));
+    // A short note's text is at its top; an empty shape has none.
+    assert!(is(place("board.sticky", json!({"x": 0, "y": 0, "text": "Plan"})), middle));
+    assert!(is(place("board.shape", json!({"x": 400, "y": 0, "width": 220, "height": 160})), middle));
+    // A shape's text is in its middle.
+    let shape = json!({"x": 800, "y": 0, "width": 220, "height": 160, "text": "Website"});
+    assert!(is(place("board.shape", shape), near_corner));
+    // Text everywhere.
+    let full = json!({"x": 1200, "y": 0, "width": 220, "height": 160, "text": "words and more words ".repeat(40)});
+    assert!(is(place("board.shape", full), corner));
+}
+
+#[test]
 fn on_a_connector_the_circle_stays_on_the_line() {
     let mut s = board();
     let (a, b) = (sticky(&mut s, 0.0, "One"), sticky(&mut s, 900.0, "Two"));

@@ -36,7 +36,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "board.elementLink",
             "Add link",
-            "{id? (the element; default the selected one), url? (a web or mail address), to? (instead: another element, or a page, of this board), position? (middle|top-right|top-left|bottom-right|bottom-left|top|right|bottom|left, or {x, y} in shares of the element's box, 0 to 1; default the middle; on a connector the middle of its line, clear of its label)} → {id, url | to, toName, toPage, x, y}  puts a link on an element, shown as a circle, or changes the one it has",
+            "{id? (the element; default the selected one), url? (a web or mail address), to? (instead: another element, or a page, of this board), position? (middle|top-right|top-left|bottom-right|bottom-left|top|right|bottom|left, or {x, y} in shares of the element's box, 0 to 1; default the middle or, with text there, near the top right corner; on a connector the middle of its line, clear of its label)} → {id, url | to, toName, toPage, x, y}  puts a link on an element, shown as a circle, or changes the one it has",
             true,
             link_cmd
         ),
@@ -119,7 +119,42 @@ pub struct Spot {
 /// How far a circle's middle is pushed off its element, in its radii: clear of the handles there.
 const CLEAR: f64 = 2.3;
 
-/// Where the circle of element `id` sits when it is at `at` (`None`: in its middle).
+/// How near a line of text a circle is on it, in page units: its own radius and a little.
+const TEXT_GAP: f64 = 8.0;
+/// The most texts of one element looked at.
+const MOST_TEXTS: usize = 2000;
+
+/// Where a circle nobody placed sits, in shares of its element's box: in the middle; with text
+/// there, most of the way to the top right corner; with text there too, at that corner, outside.
+fn free_place(written: impl Fn(f64, f64) -> bool) -> (f64, f64) {
+    [(0.5, 0.5), (0.9, 0.1)].into_iter().find(|(u, v)| !written(*u, *v)).unwrap_or((1.0, 0.0))
+}
+
+/// Whether a line of text of element `id`, or of what is in it, is at page point `p`.
+fn written_at(doc: &Document, id: NodeId, p: Point) -> bool {
+    let on = |i: NodeId| {
+        let n = doc.node(i)?;
+        if !n.visible || !doc.world_bounds(i)?.inflate(TEXT_GAP, TEXT_GAP).contains(p) {
+            return None;
+        }
+        let world = doc.world_transform(i);
+        if world.determinant().abs() < 1e-12 {
+            return None;
+        }
+        let (text, down) = figcraft_text::layout_node(n)?;
+        let q = world.inverse() * p - Vec2::new(0.0, down);
+        let on_line = text.lines.iter().any(|l| {
+            let glyphs = text.glyphs.get(l.glyph_start..l.glyph_end).unwrap_or(&[]);
+            let (x0, x1) = glyphs.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), g| (a.min(g.x), b.max(g.x + g.advance)));
+            x0 < x1 && Rect::new(x0, l.top, x1, l.top + l.height).inflate(TEXT_GAP, TEXT_GAP).contains(q)
+        });
+        on_line.then_some(())
+    };
+    let says = |i: &NodeId| doc.node(*i).and_then(|n| n.kind.text()).is_some_and(|t| !t.characters.trim().is_empty());
+    doc.subtree(id).into_iter().filter(says).take(MOST_TEXTS).any(|i| on(i).is_some())
+}
+
+/// Where the circle of element `id` sits when it is at `at` (`None`: where [`free_place`] finds).
 pub fn spot(doc: &Document, id: NodeId, at: Option<LinkAt>) -> Option<Spot> {
     let n = doc.node(id)?;
     if matches!(n.board, Some(BoardItem::Connector(_))) {
@@ -139,8 +174,11 @@ pub fn spot(doc: &Document, id: NodeId, at: Option<LinkAt>) -> Option<Spot> {
         };
         return Some(Spot { at, off: Vec2::ZERO });
     }
-    let LinkAt { u, v, dx, dy } = at.unwrap_or(LinkAt { u: 0.5, v: 0.5, dx: 0.0, dy: 0.0 });
     let world = doc.world_transform(id);
+    let LinkAt { u, v, dx, dy } = at.unwrap_or_else(|| {
+        let (u, v) = free_place(|u, v| written_at(doc, id, world * Point::new(u * n.width, v * n.height)));
+        LinkAt { u, v, dx: 0.0, dy: 0.0 }
+    });
     let place = Point::new(u * n.width + dx, v * n.height + dy);
     // At an edge or a corner of the box: just outside it. Put anywhere else: right there.
     let side = |s: f64| {
