@@ -345,7 +345,7 @@ fn the_card_shows_what_the_page_says_and_its_pictures() {
             .count()
     };
     assert_eq!(pictures(&mut u), 0);
-    let mut say = |u: &mut Ui, icon: &str, picture: &str| {
+    let say = |u: &mut Ui, icon: &str, picture: &str| {
         let about = json!({"url": URL, "title": "The plan", "text": "What we ship", "site": "Example", "icon": icon, "picture": picture});
         u.app.run("board.elementLinkAbout", about);
         u.app.handle_ui_requests();
