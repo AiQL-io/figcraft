@@ -240,6 +240,22 @@ impl FigApp {
         self.ui.focus_markdown = true;
     }
 
+    /// The window of one board object: a chart's data, a diagram's or a map's text, a link; or typing in it.
+    fn board_window(&mut self, kind: &str, data: &Value) {
+        match kind {
+            "board.chartEditor" => crate::chart_data::request(self, data),
+            "board.editText" => {
+                if let Some(id) = data.get("id").and_then(figcraft_engine::params::id_of)
+                    && let Err(e) = figcraft_engine::board::edit_text(&mut self.session, id)
+                {
+                    self.toast(e.to_string());
+                }
+            }
+            "board.diagramEditor" | "board.mapEditor" => crate::diagram_text::request(self, data),
+            _ => crate::element_links::request(self, kind, data),
+        }
+    }
+
     /// Act on UI requests queued by commands (dialogs, panels).
     pub fn handle_ui_requests(&mut self) {
         let mut reqs = std::mem::take(&mut self.session.ui_requests);
@@ -257,15 +273,7 @@ impl FigApp {
                 "palette.actions" => menus::toggle_palette(&mut self.ui),
                 "panel.design" if self.session.doc().is_ok_and(figcraft_engine::board::is_board) => self.ui.board_panel = !self.ui.board_panel,
                 "panel.design" => self.ui.right_tab = RightTab::Design,
-                "board.editText" => {
-                    if let Some(id) = r.data.get("id").and_then(figcraft_engine::params::id_of)
-                        && let Err(e) = figcraft_engine::board::edit_text(&mut self.session, id)
-                    {
-                        self.toast(e.to_string());
-                    }
-                }
-                "board.chartEditor" => crate::chart_data::request(self, &r.data),
-                "board.diagramEditor" | "board.mapEditor" => crate::diagram_text::request(self, &r.data),
+                kind if kind.starts_with("board.") => self.board_window(kind, &r.data),
                 "document.editSource" => self.edit_document_source(),
                 #[cfg(not(target_arch = "wasm32"))]
                 "agent.renameLayers" => crate::rename_layers::start(self, &r.data),

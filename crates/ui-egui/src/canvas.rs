@@ -45,6 +45,7 @@ pub mod board_mention;
 pub mod comments;
 pub(crate) mod crop_bar;
 pub mod cursors;
+pub mod element_links;
 pub mod frame_add;
 pub mod frame_labels;
 pub mod frame_stats;
@@ -774,6 +775,7 @@ pub fn show(app: &mut FigApp, ui: &mut Ui, worker: &mut Worker) {
     crate::variant_add::show(app, &ctx);
     crate::frame_add::show(app, &ctx);
     crate::selection_spacing::draw(app, &painter);
+    crate::element_links::draw(app, ui, &painter);
     crate::comments::draw(app, &painter);
     crate::live_text::draw(app, &painter);
     crate::live::draw(app, &painter, &ctx);
@@ -782,6 +784,7 @@ pub fn show(app: &mut FigApp, ui: &mut Ui, worker: &mut Worker) {
     // The other banners float below the strip that says the session is disconnected.
     let banners = rect.with_min_y(rect.min.y + crate::live::connection_banner(app, &ctx, rect));
     crate::live::spotlight_banner(app, &ctx, banners);
+    crate::element_links::show(app, &ctx);
     crate::comments::popovers(app, &ctx);
     crate::board_mention::show(app, &ctx);
     crate::versions::preview_banner(app, &ctx, banners);

@@ -55,6 +55,7 @@ pub use boards::board_mermaid;
 pub use boards::board_table;
 pub use boards::board_templates;
 pub use boards::board_theme;
+pub use boards::element_link;
 pub use boards::timer_music;
 pub use canvas::al_keys;
 pub use canvas::arc_handles;
@@ -482,6 +483,8 @@ mod duplicate_spacing_tests;
 mod dynamic_stroke_tests;
 #[cfg(test)]
 mod effects_tests;
+#[cfg(test)]
+mod element_link_tests;
 #[cfg(test)]
 mod events_tests;
 #[cfg(test)]

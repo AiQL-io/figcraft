@@ -221,6 +221,9 @@ pub(super) fn navigate(app: &mut FigApp, ui: &Ui, resp: &egui::Response) {
         ctx.input(|i| (i.modifiers, i.multi_touch().map_or(egui::Vec2::ZERO, |m| m.translation_delta), i.zoom_delta(), i.pointer.hover_pos()));
     let (wheel, zoom_delta) = wheel_zoom(app, &ctx, zoom_delta, mods.shift);
     let down = ctx.input(|i| pan_button_down(i) || i.pointer.primary_down());
+    if crate::element_links::held(app, &ctx) {
+        return;
+    }
     let Some(pos) = hover_pos.filter(|p| app.canvas.rect.contains(*p)) else {
         if !down {
             app.canvas.middle_pan = None;
@@ -229,6 +232,9 @@ pub(super) fn navigate(app: &mut FigApp, ui: &Ui, resp: &egui::Response) {
     };
     if resp.hovered() {
         zoom_or_scroll(app, pos, zoom_delta, wheel + pan, mods.shift);
+    }
+    if app.canvas.middle_pan.is_none() && resp.hovered() && crate::element_links::input(app, &ctx, pos) {
+        return;
     }
     if (down && resp.hovered()) || app.canvas.middle_pan.is_some() {
         pan_view(app, &ctx, pos, &mods, down);
@@ -357,6 +363,9 @@ pub(super) fn input(app: &mut FigApp, ui: &mut Ui, resp: &egui::Response) -> boo
     // a dropped document opens as a file of its own, as on the home screen. Dev Mode imports
     // nothing into the design, and says so once for the whole drop.
     import_dropped(app, &ctx, hover_pos);
+    if crate::element_links::held(app, &ctx) {
+        return false;
+    }
     let Some(pos) = hover_pos.filter(|p| app.canvas.rect.contains(*p)) else {
         // A drag released off the canvas, or off the window, ends where the pointer was last seen.
         if app.canvas.dragging && !ctx.input(|i| i.pointer.primary_down()) {
@@ -411,6 +420,9 @@ pub(super) fn input(app: &mut FigApp, ui: &mut Ui, resp: &egui::Response) -> boo
         return false;
     }
     if !app.canvas.dragging && (resp.hovered() || app.ui.comments.dragging()) && crate::comments::input(app, &ctx, pos) {
+        return false;
+    }
+    if !app.canvas.dragging && resp.hovered() && crate::element_links::input(app, &ctx, pos) {
         return false;
     }
     if !app.canvas.dragging && resp.hovered() && crate::guides::input(app, &ctx, pos) {

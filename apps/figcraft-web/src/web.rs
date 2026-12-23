@@ -512,6 +512,9 @@ impl Services for WebServices {
             log::error!("couldn't open {url}: {e:?}");
         }
     }
+    fn link_preview(&mut self, url: &str) -> bool {
+        self.host.as_ref().is_some_and(|h| h.ask_link_preview(url))
+    }
     /// The page itself goes to `url` (an Open link action that doesn't open a new tab). Only web
     /// and mail links reach here ([`figcraft_engine::doc_urls::openable`]).
     fn open_url_here(&mut self, url: &str) {

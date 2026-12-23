@@ -349,6 +349,7 @@ impl Session {
                         // Connectors copied with what they join join the copies.
                         let map = crate::board::copy_map(doc, &ids, &copies);
                         crate::board::rejoin(doc, &crate::board::copied_items(doc, &map), &map, false);
+                        crate::element_link::rejoin(doc, &map);
                         moving = copies;
                         *sel = moving.clone();
                     }

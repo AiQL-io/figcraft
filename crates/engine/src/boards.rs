@@ -7,4 +7,5 @@ pub mod board_mermaid;
 pub mod board_table;
 pub mod board_templates;
 pub mod board_theme;
+pub mod element_link;
 pub mod timer_music;

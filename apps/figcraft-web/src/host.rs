@@ -45,6 +45,10 @@
 //!   ([`crate::host_publish`]); one sent while a file is still opening waits for it.
 //!   `craft-web-host` doesn't carry these two, so they go over [`Channel`]: the same transport it
 //!   connected, with its checks.
+//! - `figcraft:linkPreview` (to the host): `{ url }`, when a card opens on a board link to a web
+//!   page. A host that knows what the page is answers through `window.figcraft` with the command
+//!   `board.elementLinkAbout` (`{ url, title?, text?, site?, failed? }`); the editor never reads
+//!   the address itself. Without an answer the card shows the address alone.
 //!
 //! In host mode the app starts with no document (the home screen) and the host sends the file to
 //! edit; `?author=` names the user for comments and board notes.
@@ -244,6 +248,11 @@ impl Bridge {
         if !author.is_empty() {
             app.session.prefs.user_name = author;
         }
+    }
+
+    /// Ask the host what the web page at `url` is (`figcraft:linkPreview`).
+    pub fn ask_link_preview(&self, url: &str) -> bool {
+        self.channel.post("linkPreview", &[("url", JsValue::from_str(url))]).is_ok()
     }
 
     pub fn post_ready(&self) {

@@ -1391,6 +1391,13 @@ one undo step and returns the ids it made:
   whether a text can be drawn and changes nothing; `board.diagramData {id?}` reads a diagram's text;
   `board.diagramEdit {id?, source?, color?}` changes it, and the card grows or shrinks to fit. For
   shapes to move one by one, use `board.mermaid`.
+- `board.elementLink {id?, url? | to?, position?}` puts a link on any element, or changes the one it has: to a web or
+  mail address (`url`: https, http or mailto), or to another element or a page of the board (`to`). A part of an element
+  stands for the whole, and a connector's label for the connector. `position` is a corner or side by name, or
+  `{x, y}` in shares of its box; without one the circle sits where it covers nothing. It answers where the circle is, since
+  screenshots don't show it. `board.elementLinks {page?}` lists them (`missing` when the target was deleted),
+  `board.elementLinkMove {id, x, y}` moves a circle to a place on the page, `board.elementLinkRemove {ids}` takes links
+  off and `board.elementLinkOpen {id}` follows one.
 - `board.map {show?, places?, text?, title?, area?, base?, color?, x?, y?, width?, height?, parent?, edit?}`
   → `{id, places, outside, width, height}`: a map on one card in the board's theme. `show` is `pins`
   (default), `bubbles` (as large as their values) or `countries` (shaded by theirs). A place is a name

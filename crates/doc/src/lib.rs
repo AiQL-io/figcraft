@@ -22,6 +22,7 @@ mod board_tape;
 pub mod colors;
 pub mod comments;
 pub mod design_review;
+mod element_link;
 pub mod facilitation;
 pub mod font_record;
 pub mod geometry;
@@ -62,6 +63,7 @@ pub use board_tape::*;
 pub use colors::*;
 pub use comments::*;
 pub use design_review::{DesignPreset, DesignReview, GRID_MAX, GRID_MIN, MAX_BRAND_COLORS, MAX_DISABLED, MAX_RADII};
+pub use element_link::*;
 pub use facilitation::*;
 pub use figcraft_color as color;
 pub use figcraft_geom as geom;
@@ -1200,6 +1202,12 @@ impl Document {
             // A connector (or label) copied with what it joins joins the copies.
             if let Some(b) = c.board.as_mut() {
                 b.remap(map);
+            }
+            // So does a link to an element copied with it.
+            if let Some(ElementLink { to: LinkTo::Node(to), at }) = link_of(&c)
+                && let Some(m) = map.get(&to)
+            {
+                set_link(&mut c, Some(&ElementLink { to: LinkTo::Node(*m), at }));
             }
             // A pattern tiling a layer of the copy tiles the copy's layer.
             let remap = |p: &mut figcraft_color::Paint| {

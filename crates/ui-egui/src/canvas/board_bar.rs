@@ -212,6 +212,8 @@ struct Has {
     code: Option<CodeLanguage>,
     /// One link card selected: the bar offers to open its page.
     link: Option<NodeId>,
+    /// One element selected, and whether it has a link: the bar ends in the button for one.
+    linked: Option<bool>,
     /// One chart selected, and its kind: the bar ends in the kind menu and Edit data.
     chart: Option<(NodeId, ChartKind)>,
     /// One diagram selected: the bar offers its text.
@@ -337,6 +339,7 @@ fn has(app: &FigApp) -> Option<Has> {
         }
     }
     h.only_lines = h.connector.is_some() && !others;
+    h.linked = crate::element_links::on_selection(app);
     (h.color
         || h.text
         || h.connector.is_some()
@@ -346,7 +349,8 @@ fn has(app: &FigApp) -> Option<Has> {
         || h.crop.is_some()
         || h.mind.is_some()
         || h.tape.is_some()
-        || h.stack.is_some())
+        || h.stack.is_some()
+        || h.linked.is_some())
     .then_some(h)
 }
 
@@ -418,6 +422,9 @@ impl Has {
         }
         if self.stack.is_some() {
             w += STACK_W + PART_END;
+        }
+        if self.linked.is_some() {
+            w += CELL + GAP;
         }
         w
     }
@@ -511,6 +518,13 @@ pub fn show(app: &mut FigApp, ctx: &egui::Context) {
         }
         if let Some(id) = h.crop {
             button_part(app, ui, ("bb_crop", tr("Crop image")), ("image.crop", json!({"ids": [id]})), pos2(x, cy), &t);
+        }
+        if let Some(linked) = h.linked {
+            let r = Rect::from_min_size(pos2(rect.max.x - 6.0 - CELL, cy - CELL / 2.0), vec2(CELL, CELL));
+            let tip = if linked { tr("Edit link") } else { tr("Add link") };
+            if crate::widgets::icon_button_at(ui, ui.scope_id().with("bb_link"), r, crate::icons::Icon::Link, tip) {
+                app.run("board.elementLinkEdit", json!({}));
+            }
         }
     });
 }

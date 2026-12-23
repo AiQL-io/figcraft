@@ -466,7 +466,7 @@ fn the_selection_bar_recolours_reshapes_and_restyles() {
 }
 
 #[test]
-fn the_selection_bar_sets_a_connectors_style_and_offers_nothing_for_a_stamp() {
+fn the_selection_bar_sets_a_connectors_style_and_offers_a_stamp_only_a_link() {
     let mut u = board();
     let a = u.app.session.execute("board.sticky", &json!({"x": 0, "y": 0})).unwrap()["id"].clone();
     let b = u.app.session.execute("board.sticky", &json!({"x": 400, "y": 300})).unwrap()["id"].clone();
@@ -485,12 +485,12 @@ fn the_selection_bar_sets_a_connectors_style_and_offers_nothing_for_a_stamp() {
     let r = bar(&u).unwrap();
     click(&mut u, pos2(r.min.x + 232.0 + 60.0 + 14.0, cy));
     assert_eq!(routing(&u), Routing::Curved);
-    // Nothing is offered while a stamp alone is selected: it takes neither colour nor style.
+    // A stamp alone takes neither colour nor style: only a link.
     let st = id(&u.app.session.execute("board.stamp", &json!({"x": 900, "y": 0, "stamp": "star"})).unwrap());
     u.app.session.execute("select.set", &json!({"ids": [st]})).unwrap();
     u.frame(vec![]);
     u.frame(vec![]);
-    assert!(bar(&u).is_none());
+    assert!(bar(&u).expect("a bar with the link button").width() < 60.0);
 }
 
 #[test]
@@ -1014,7 +1014,7 @@ fn the_bar_colours_and_sizes_a_node_and_restyles_a_branch_without_line_types() {
     let (_, [c0, c1, _], lines) = mind_map(&mut u);
     select(&mut u, &[c0]);
     let r = bar(&u).expect("the bar shows");
-    assert_eq!(r.width(), 436.0, "colours, text sizes, then the layout menu");
+    assert_eq!(r.width(), 468.0, "colours, text sizes, the layout menu, then the link");
     let text = figcraft_engine::board::text_of(u.app.session.doc().unwrap(), c0).unwrap();
     let ink = u.app.session.doc().unwrap().node(text).unwrap().fills.clone();
     click(&mut u, pos2(r.min.x + 8.0 + 5.0 * 24.0 + 10.0, r.center().y));
@@ -1023,7 +1023,7 @@ fn the_bar_colours_and_sizes_a_node_and_restyles_a_branch_without_line_types() {
     click(&mut u, pos2(r.min.x + 208.0 + 2.0 * 30.0 + 14.0, r.center().y));
     assert_eq!(u.app.session.doc().unwrap().node(text).unwrap().kind.text().unwrap().style.font_size, 24.0);
     select(&mut u, &[lines[1]]);
-    assert_eq!(bar(&u).unwrap().width(), 414.0);
+    assert_eq!(bar(&u).unwrap().width(), 446.0);
     let child = u.app.session.doc().unwrap().world_bounds(c1).unwrap();
     crate::board_line_tests::pick(&mut u, 232.0 + 31.0, "Circle");
     let doc = u.app.session.doc().unwrap();
