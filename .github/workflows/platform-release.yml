@@ -20,22 +20,35 @@ jobs:
     strategy:
       matrix:
         include:
-          - { os: ubuntu-24.04, targets: "", arch: x86_64, kind: linux }
-          - { os: ubuntu-24.04-arm, targets: "", arch: aarch64, kind: linux }
-          - { os: macos-15, targets: "aarch64-apple-darwin,x86_64-apple-darwin", arch: universal, kind: macos }
-          - { os: ubuntu-24.04, targets: wasm32-unknown-unknown, arch: wasm, kind: web }
+          - os: ubuntu-24.04
+            arch: x86_64
+            kind: linux
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+            kind: linux
+          - os: macos-15
+            arch: universal
+            kind: macos
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - os: ubuntu-24.04
+            arch: wasm
+            kind: web
+            targets: wasm32-unknown-unknown
     runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - name: The tag is this version's
         run: |
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           [[ "$TAG" =~ ^v${version//./\\.}-aiql\.[0-9]+$ ]] || { echo "::error::$TAG is not v$version-aiql.<number>"; exit 1; }
           echo "V=${TAG#v}" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: step-security/dtolnay-rust-toolchain@v1.0.0
         with:
+          toolchain: stable
           targets: ${{ matrix.targets }}
       - name: Fonts
         run: |
@@ -79,7 +92,7 @@ jobs:
           mkdir stage && unzip -q "$made" -d stage && mv stage/figcraft-web-* "$d" && cp FORK.md "$d/"
           find . -name 'figcraft-web-*.zip' -delete
           zip -qr9 "$d.zip" "$d"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ matrix.kind }}-${{ matrix.arch }}
           if-no-files-found: error
@@ -91,14 +104,16 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
     env:
       TAG: ${{ inputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          merge-multiple: true
+      - name: What the builds made
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir made
+          mv made/*/figcraft-* .
       - name: Release, as a draft (publishing it is a person's call)
         run: |
           sha256sum figcraft-*.tar.gz figcraft-*.zip > SHA256SUMS
