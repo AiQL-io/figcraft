@@ -1393,8 +1393,8 @@ one undo step and returns the ids it made:
   shapes to move one by one, use `board.mermaid`.
 - `board.elementLink {id?, url? | to?, position?}` puts a link on any element, or changes the one it has: to a web or
   mail address (`url`: https, http or mailto), or to another element or a page of the board (`to`). A part of an element
-  stands for the whole, and a connector's label for the connector. `position` is a corner or side by name, or
-  `{x, y}` in shares of its box; without one the circle sits where it covers nothing. It answers where the circle is, since
+  stands for the whole, and a connector's label for the connector. `position` is `middle`, a corner or side by name, or
+  `{x, y}` in shares of its box; without one the circle sits in the middle. It answers where the circle is, since
   screenshots don't show it. `board.elementLinks {page?}` lists them (`missing` when the target was deleted),
   `board.elementLinkMove {id, x, y}` moves a circle to a place on the page, `board.elementLinkRemove {ids}` takes links
   off and `board.elementLinkOpen {id}` follows one.

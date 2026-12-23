@@ -115,10 +115,17 @@ fn the_circle_stays_where_it_was_put_on_its_element() {
     let note = sticky(&mut s, 0.0, "One");
     s.execute("board.elementLink", &json!({"id": note, "url": URL})).unwrap();
     let b = s.doc().unwrap().world_bounds(note).unwrap();
+    // In the middle at first.
+    assert!(near(at(&s, note), b.center()));
+    assert_eq!(spot(s.doc().unwrap(), note, None).unwrap().off.hypot(), 0.0);
+    // Put at a corner, it is off it, clear of the handle there; and it can go back.
+    s.execute("board.elementLink", &json!({"id": note, "url": URL, "position": "top-right"})).unwrap();
     assert!(near(at(&s, note), Point::new(b.x1, b.y0)));
-    // Off the corner, so nothing of the note is under it.
-    let off = spot(s.doc().unwrap(), note, None).unwrap().off;
+    let corner = link(s.doc().unwrap(), note).unwrap().at;
+    let off = spot(s.doc().unwrap(), note, corner).unwrap().off;
     assert!(off.x > 0.0 && off.y < 0.0 && off.hypot() > 1.0);
+    s.execute("board.elementLink", &json!({"id": note, "url": URL, "position": "middle"})).unwrap();
+    assert!(near(at(&s, note), b.center()));
 
     let put = Point::new(b.x0 + b.width() * 0.25, b.y0 + b.height() * 0.5);
     s.execute("board.elementLinkMove", &json!({"id": note, "x": put.x, "y": put.y})).unwrap();

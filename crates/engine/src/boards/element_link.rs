@@ -16,7 +16,8 @@ use crate::params::{get, opt_id, req_num, req_targets, string};
 use crate::{Result, Session, bad, spec};
 
 /// Where a circle can be asked to sit, by name.
-const PLACES: [(&str, f64, f64); 8] = [
+const PLACES: [(&str, f64, f64); 9] = [
+    ("middle", 0.5, 0.5),
     ("top-right", 1.0, 0.0),
     ("top-left", 0.0, 0.0),
     ("bottom-right", 1.0, 1.0),
@@ -35,7 +36,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "board.elementLink",
             "Add link",
-            "{id? (the element; default the selected one), url? (a web or mail address), to? (instead: another element, or a page, of this board), position? (top-right|top-left|bottom-right|bottom-left|top|right|bottom|left, or {x, y} in shares of the element's box, 0 to 1; default where it covers nothing)} → {id, url | to, toName, toPage, x, y}  puts a link on an element, shown as a circle, or changes the one it has",
+            "{id? (the element; default the selected one), url? (a web or mail address), to? (instead: another element, or a page, of this board), position? (middle|top-right|top-left|bottom-right|bottom-left|top|right|bottom|left, or {x, y} in shares of the element's box, 0 to 1; default the middle; on a connector the middle of its line, clear of its label)} → {id, url | to, toName, toPage, x, y}  puts a link on an element, shown as a circle, or changes the one it has",
             true,
             link_cmd
         ),
@@ -118,7 +119,7 @@ pub struct Spot {
 /// How far a circle's middle is pushed off its element, in its radii: clear of the handles there.
 const CLEAR: f64 = 2.3;
 
-/// Where the circle of element `id` sits when it is at `at` (`None`: where it covers nothing).
+/// Where the circle of element `id` sits when it is at `at` (`None`: in its middle).
 pub fn spot(doc: &Document, id: NodeId, at: Option<LinkAt>) -> Option<Spot> {
     let n = doc.node(id)?;
     if matches!(n.board, Some(BoardItem::Connector(_))) {
@@ -138,7 +139,7 @@ pub fn spot(doc: &Document, id: NodeId, at: Option<LinkAt>) -> Option<Spot> {
         };
         return Some(Spot { at, off: Vec2::ZERO });
     }
-    let LinkAt { u, v, dx, dy } = at.unwrap_or(LinkAt { u: 1.0, v: 0.0, dx: 0.0, dy: 0.0 });
+    let LinkAt { u, v, dx, dy } = at.unwrap_or(LinkAt { u: 0.5, v: 0.5, dx: 0.0, dy: 0.0 });
     let world = doc.world_transform(id);
     let place = Point::new(u * n.width + dx, v * n.height + dy);
     // At an edge or a corner of the box: just outside it. Put anywhere else: right there.
