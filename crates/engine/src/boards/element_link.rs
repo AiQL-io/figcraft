@@ -393,6 +393,8 @@ fn open_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let to = target(doc, &link).ok_or_else(|| bad(cmd, "what this link goes to was deleted"))?;
     let page = doc.page_of(to).ok_or_else(|| bad(cmd, "what this link goes to was deleted"))?;
     let ds = s.ds_mut()?;
+    // Where the view was, for the UI to glide from; another page is shown at once.
+    let from = (ds.page == page).then_some([ds.view.cx, ds.view.cy, ds.view.zoom]);
     if ds.page != page {
         ds.open_page(page);
         ds.selection.clear();
@@ -402,7 +404,7 @@ fn open_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(b) = ds.doc.world_bounds(to) {
             bring(&mut ds.view, b);
         }
-        s.request_ui("board.elementLinkShown", json!({"id": to}));
+        s.request_ui("board.elementLinkShown", json!({"id": to, "from": from}));
     }
     Ok(json!({"id": id, "to": to}))
 }

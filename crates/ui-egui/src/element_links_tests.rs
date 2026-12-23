@@ -93,10 +93,41 @@ fn two_quick_clicks_follow_the_link_and_no_card_opens() {
     click(&mut u, at);
     click(&mut u, at);
     assert_eq!(u.app.ui.links.open_card(), None);
+    // The view glides there: on its way a moment later, then there to stay.
     let c = u.app.session.doc().unwrap().world_bounds(b).unwrap().center();
-    assert_eq!(view(&u), (c.x, c.y));
+    let from = view(&u).0;
+    for _ in 0..15 {
+        u.frame(vec![]);
+    }
+    let between = view(&u).0;
+    assert!(from < between && between < c.x, "{from} {between} {}", c.x);
     rest(&mut u);
+    assert_eq!(view(&u), (c.x, c.y));
     assert_eq!(u.app.ui.links.open_card(), None);
+}
+
+#[test]
+fn a_press_or_a_scroll_on_the_way_stops_the_view_there() {
+    for scroll in [false, true] {
+        let (mut u, a, b) = board(None);
+        let at = circle(&u, a);
+        click(&mut u, at);
+        click(&mut u, at);
+        for _ in 0..10 {
+            u.frame(vec![]);
+        }
+        if scroll {
+            u.app.session.ds_mut().unwrap().view.cy += 40.0;
+        } else {
+            u.frame(vec![button(at, true)]);
+            u.frame(vec![button(at, false)]);
+        }
+        u.frame(vec![]);
+        let stopped = view(&u);
+        rest(&mut u);
+        assert_eq!(view(&u), stopped);
+        assert!(stopped.0 < u.app.session.doc().unwrap().world_bounds(b).unwrap().center().x);
+    }
 }
 
 #[test]
@@ -184,6 +215,7 @@ fn someone_who_may_only_look_follows_but_changes_nothing() {
     assert!(has_text(&shapes, "Go to element") && !has_text(&shapes, "Remove"));
     h.click(at);
     h.click(at);
+    h.frames(60);
     let c = h.app.session.doc().unwrap().world_bounds(b).unwrap().center();
     let view = &h.app.session.ds().unwrap().view;
     assert_eq!((view.cx, view.cy), (c.x, c.y));
@@ -248,4 +280,34 @@ fn typed_addresses_and_words_are_told_apart() {
     assert_eq!(names(""), [ds.page]);
     assert_eq!(names("bud"), [b]);
     assert!(names("plan").is_empty(), "not the element the link is on");
+}
+
+/// How large the dot in the middle of `at` is drawn.
+fn size(u: &mut Ui, at: Pos2) -> f32 {
+    let dots = flat(&u.frame_output(vec![]).shapes).into_iter().filter_map(|s| match s {
+        egui::Shape::Circle(c) if c.center.distance(at) < 0.5 && c.fill.is_opaque() => Some(c.radius),
+        _ => None,
+    });
+    dots.fold(0.0, f32::max)
+}
+
+#[test]
+fn a_dot_grows_under_the_pointer_and_shrinks_again_little_by_little() {
+    let (mut u, a, _) = board(None);
+    let at = circle(&u, a);
+    u.frame(vec![Event::PointerMoved(at + vec2(200.0, 200.0))]);
+    rest(&mut u);
+    let small = size(&mut u, at);
+    u.frame(vec![Event::PointerMoved(at)]);
+    u.frame(vec![]);
+    let between = size(&mut u, at);
+    rest(&mut u);
+    let large = size(&mut u, at);
+    assert!(small < between && between < large, "{small} {between} {large}");
+    u.frame(vec![Event::PointerMoved(at + vec2(200.0, 200.0))]);
+    u.frame(vec![]);
+    let back = size(&mut u, at);
+    assert!(small < back && back < large, "{small} {back} {large}");
+    rest(&mut u);
+    assert_eq!(size(&mut u, at), small);
 }

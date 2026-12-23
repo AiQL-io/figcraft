@@ -37,6 +37,10 @@ const TOUCH_SLOP: f32 = 9.0;
 /// One pulse and the rest after it, in seconds.
 const PULSE: f64 = 1.3;
 const REST: f64 = 1.1;
+/// How long a dot takes to grow under the pointer, and to shrink again, in seconds.
+const GROW: f32 = 0.16;
+/// How long the view takes to glide to what a link goes to, in seconds: longer the further it is.
+const GLIDE: std::ops::RangeInclusive<f64> = 0.35..=0.8;
 /// How long what a link went to stays ringed.
 const RING: f64 = 1.8;
 const CARD_W: f32 = 264.0;
@@ -59,6 +63,18 @@ pub struct LinkUi {
     abouts: BTreeMap<String, Option<About>>,
     /// What a link just went to, ringed for a moment, and since when.
     ring: Option<(NodeId, Option<f64>)>,
+    glide: Option<Glide>,
+}
+
+/// The view on its way to what a link goes to, as `[cx, cy, zoom]`.
+struct Glide {
+    doc: u64,
+    page: NodeId,
+    from: [f64; 3],
+    to: [f64; 3],
+    since: Option<f64>,
+    /// Where it was put last: found elsewhere, someone else moved it.
+    at: [f64; 3],
 }
 
 /// A circle held down.
@@ -133,7 +149,12 @@ pub fn request(app: &mut FigApp, kind: &str, data: &Value) {
     let ui = &mut app.ui.links;
     match (kind, id) {
         ("board.elementLinkEdit", Some(id)) if app.session.active_read_only().is_none() => edit(app, id),
-        ("board.elementLinkShown", Some(id)) => ui.ring = Some((id, None)),
+        ("board.elementLinkShown", Some(id)) => {
+            ui.ring = Some((id, None));
+            if let Ok(from) = serde_json::from_value(data["from"].clone()) {
+                set_off(app, from);
+            }
+        }
         ("board.elementLinkAbout", _) => {
             let said = |key: &str| data[key].as_str().unwrap_or_default().to_string();
             let about = About { title: said("title"), text: said("text"), site: said("site") };
@@ -143,6 +164,45 @@ pub fn request(app: &mut FigApp, kind: &str, data: &Value) {
             }
         }
         _ => {}
+    }
+}
+
+/// Put the view back at `from`, to glide to where it is now.
+fn set_off(app: &mut FigApp, from: [f64; 3]) {
+    let still = app.reduce_motion();
+    let Ok(ds) = app.session.ds_mut() else { return };
+    let to = [ds.view.cx, ds.view.cy, ds.view.zoom];
+    if still || from == to {
+        return;
+    }
+    [ds.view.cx, ds.view.cy, ds.view.zoom] = from;
+    app.ui.links.glide = Some(Glide { doc: ds.uid, page: ds.page, from, to, since: None, at: from });
+}
+
+/// Take the view a step on its way. A press, or the view moved by anything else, ends it there.
+pub fn glide(app: &mut FigApp, ctx: &egui::Context) {
+    let Some(mut g) = app.ui.links.glide.take() else { return };
+    let (now, pressed) = ctx.input(|i| (i.time, i.pointer.any_pressed()));
+    let Ok(ds) = app.session.ds_mut() else { return };
+    let v = &mut ds.view;
+    if pressed || ds.uid != g.doc || ds.page != g.page || [v.cx, v.cy, v.zoom] != g.at {
+        return;
+    }
+    let since = *g.since.get_or_insert(now);
+    let screens = (g.to[0] - g.from[0]).hypot(g.to[1] - g.from[1]) * g.from[2].min(g.to[2]) / v.vw.max(1.0);
+    let took = (GLIDE.start() + 0.1 * screens).min(*GLIDE.end());
+    let t = ((now - since) / took).clamp(0.0, 1.0);
+    if t < 1.0 {
+        let t = f64::from(egui::emath::easing::cubic_in_out(t as f32));
+        let mid = |i: usize| g.from[i] + (g.to[i] - g.from[i]) * t;
+        g.at = [mid(0), mid(1), g.from[2] * (g.to[2] / g.from[2]).powf(t)];
+    } else {
+        g.at = g.to;
+    }
+    [v.cx, v.cy, v.zoom] = g.at;
+    if t < 1.0 {
+        app.ui.links.glide = Some(g);
+        ctx.request_repaint();
     }
 }
 
@@ -312,7 +372,9 @@ pub fn draw(app: &mut FigApp, ui: &Ui, painter: &egui::Painter) {
             painter.circle_filled(*at, RADIUS * (1.0 + k * 1.8), DOT.gamma_multiply(0.5 * (1.0 - k)));
         }
         let hot = hover == Some(*id) || app.ui.links.open_card() == Some(*id);
-        let r = if hot { RADIUS * 1.25 } else { RADIUS };
+        let secs = if still { 0.0 } else { GROW };
+        let grown = ctx.animate_bool_with_time_and_easing(Id::unique(("element_link_dot", *id)), hot, secs, egui::emath::easing::cubic_out);
+        let r = RADIUS * (1.0 + 0.35 * grown);
         painter.circle_filled(*at, r + RIM, Color32::WHITE);
         painter.circle_filled(*at, r, DOT);
         key(app, ui, *id, link, Rect::from_center_size(*at, Vec2::splat(r * 2.0)));
@@ -355,6 +417,8 @@ fn on_screen(app: &FigApp, id: NodeId) -> Option<Rect> {
 
 fn ring(app: &mut FigApp, painter: &egui::Painter, now: f64, still: bool) {
     let Some((id, since)) = app.ui.links.ring else { return };
+    // Its moment starts when the view is there.
+    let since = if app.ui.links.glide.is_some() { None } else { since };
     let since = since.unwrap_or(now);
     app.ui.links.ring = Some((id, Some(since)));
     let gone = now - since;

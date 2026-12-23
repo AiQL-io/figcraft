@@ -638,6 +638,7 @@ pub fn show(app: &mut FigApp, ui: &mut Ui, worker: &mut Worker) {
     }
     // A label rename the press took the keyboard from commits first, not into a move it begins.
     crate::frame_labels::commit_released_rename(app, &ctx);
+    crate::element_links::glide(app, &ctx);
     // An embed's canvas ([`crate::view_only`]) is only looked around in.
     let own_cursor = if app.ui.view_only.is_some() {
         input::navigate(app, ui, &resp);
