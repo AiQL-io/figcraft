@@ -51,6 +51,13 @@ pub fn specs() -> Vec<CommandSpec> {
             false,
             data_cmd
         ),
+        spec!(
+            "board.charts",
+            "List charts",
+            "{} → {charts: [{id, kind, title, source}]}  the charts and figures on the active page, from the top left",
+            false,
+            list_cmd
+        ),
     ]
 }
 
@@ -315,6 +322,21 @@ fn data_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({
         "id": id, "kind": c.kind.id(), "title": c.title, "cells": c.cells, "stacked": c.stacked, "labels": c.labels, "legend": c.legend, "color": c.color, "source": c.source,
     }))
+}
+
+fn list_cmd(s: &mut Session, _: &Value) -> Result<Value> {
+    let (page, doc) = (s.page()?, s.doc()?);
+    let mut found: Vec<(NodeId, Point)> = all(doc)
+        .into_iter()
+        .filter(|id| doc.ancestors(*id).contains(&page))
+        .map(|id| (id, doc.world_bounds(id).map_or(Point::ZERO, |b| Point::new(b.x0, b.y0))))
+        .collect();
+    found.sort_by(|(_, a), (_, b)| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    let charts = found.into_iter().filter_map(|(id, _)| {
+        let c = chart_of(doc, id)?;
+        Some(json!({"id": id, "kind": c.kind.id(), "title": c.title, "source": c.source}))
+    });
+    Ok(json!({"charts": charts.collect::<Vec<_>>()}))
 }
 
 /// Draw the charts among the layers `touched` (or holding one of them) again. A chart already
