@@ -96,3 +96,14 @@ pub fn control(search: &str, data_control: bool) -> bool {
 pub fn confirms_saves(search: &str, data_save: Option<&str>) -> bool {
     search.strip_prefix('?').unwrap_or(search).split('&').any(|entry| entry == "save=managed") || data_save == Some("managed")
 }
+
+/// What the host places on boards itself, which the app then offers beside its own
+/// (`figcraft:pick`, [`crate::host`]): `search` (`location.search`, with or without its `?`) has
+/// `offers=chart,streetMap`, or the canvas has them in `data-offers`. Names the app doesn't know
+/// are ignored.
+pub fn offers(search: &str, data_offers: Option<&str>) -> Vec<figcraft_ui_egui::HostOffer> {
+    let named = search.strip_prefix('?').unwrap_or(search).split('&').find_map(|entry| entry.strip_prefix("offers="));
+    // A page may have escaped the comma.
+    let names = named.or(data_offers).unwrap_or_default().replace("%2C", ",").replace("%2c", ",");
+    figcraft_ui_egui::HostOffer::ALL.into_iter().filter(|o| names.split(',').any(|n| n == o.id())).collect()
+}

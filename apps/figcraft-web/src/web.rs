@@ -54,6 +54,7 @@ pub fn start() {
         // confirmed saves: a document save waits for its `saved` (`host_saves`).
         let confirms_saves = crate::query::confirms_saves(&query(), canvas.get_attribute("data-save").as_deref());
         let control_attribute = canvas.has_attribute("data-control");
+        let offers = crate::query::offers(&query(), canvas.get_attribute("data-offers").as_deref());
         // The server the page names for itself: the default for sharing, and the only one a host's
         // `figcraft:publish` goes to.
         let page_server = page_meta("figcraft-server").as_deref().and_then(crate::query::page_server);
@@ -192,6 +193,7 @@ pub fn start() {
                     // The host's files arrive on the app's own open path (a dropped file's).
                     if let Some(bridge) = &app_bridge {
                         bridge.listen(cc.egui_ctx.clone());
+                        fig.ui.host_offers = offers;
                     }
                     Ok(Box::new(WebShell { fig, host: app_bridge, prototype, workspace }))
                 }),

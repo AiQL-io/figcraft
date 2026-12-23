@@ -1,7 +1,7 @@
 //! `#join=`, `?control` and `?save=managed` in the page's URL, and the server the page names for
 //! itself.
 
-use crate::query::{confirms_saves, control, join_link, page_server};
+use crate::query::{confirms_saves, control, join_link, offers, page_server};
 
 #[test]
 fn join_takes_the_rest_of_the_fragment() {
@@ -95,4 +95,15 @@ fn confirmed_saves_are_opt_in() {
         assert!(!confirms_saves(search, None), "{search:?}");
     }
     assert!(!confirms_saves("?host=parent", Some("auto")));
+}
+
+#[test]
+fn a_host_names_what_it_offers() {
+    use figcraft_ui_egui::HostOffer::{Chart, StreetMap};
+    assert_eq!(offers("?host=parent&offers=streetMap,chart", None), [Chart, StreetMap]);
+    assert_eq!(offers("offers=chart%2CstreetMap&control", None), [Chart, StreetMap], "escaped");
+    assert_eq!(offers("", Some("streetMap")), [StreetMap], "a page host's canvas attribute");
+    for search in ["", "?host=parent", "?offers", "?offers=", "?offers=charts,StreetMap", "?xoffers=chart"] {
+        assert_eq!(offers(search, None), [], "{search:?}");
+    }
 }

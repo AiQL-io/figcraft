@@ -180,6 +180,8 @@ fn every_example_can_be_drawn_with_its_places_named() {
         let m = map_of(&doc, id).unwrap();
         assert!(m.places.len() >= 5 && m.places.iter().all(|p| m.area.holds(p.lat, p.lon)), "{show:?}");
     }
+    let (doc, id) = crate::board_map::preview_streets().unwrap();
+    assert!(map_of(&doc, id).unwrap().streets);
 }
 
 #[test]

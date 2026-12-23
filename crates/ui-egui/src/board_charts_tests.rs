@@ -227,3 +227,21 @@ fn the_bar_changes_the_kind_and_a_double_click_opens_the_data() {
     click(&mut u, at);
     assert!(u.app.ui.chart_data.is_some());
 }
+
+#[test]
+fn what_the_host_offers_is_in_the_picker_and_asks_the_host() {
+    let mut u = board();
+    let p = crate::toolbar::bar_rect(&u.app, &u.ctx);
+    let at = pos2(p.max.x - 8.0 - 3.0 * (32.0 + 8.0) - 16.0, p.center().y);
+    click(&mut u, at);
+    let shapes = flat(&u.frame_output(vec![]).shapes);
+    assert!(!has_text(&shapes, "Street map") && !has_text(&shapes, "Chart from analysis"), "no host offers them");
+    u.app.ui.host_offers = crate::HostOffer::ALL.to_vec();
+    u.frame(vec![]);
+    let shapes = flat(&u.frame_output(vec![]).shapes);
+    assert!(has_text(&shapes, "Chart from analysis"));
+    let layers = u.app.session.doc().unwrap().nodes().count();
+    click(&mut u, text_center(&shapes, "Street map"));
+    assert_eq!((u.app.ui.host_pick, u.app.ui.tool_flyout), (Some(crate::HostOffer::StreetMap), None));
+    assert_eq!(u.app.session.doc().unwrap().nodes().count(), layers, "the host places it");
+}

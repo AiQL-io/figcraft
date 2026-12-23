@@ -64,3 +64,28 @@ fn the_bar_over_a_map_offers_its_places() {
         assert!(has_text(&shapes, label), "{label}");
     }
 }
+
+#[test]
+fn the_streets_of_a_map_are_changed_where_the_host_has_others() {
+    let mut s = Session::new();
+    s.execute("file.newBoard", &json!({})).unwrap();
+    let mut u = Ui::new(s);
+    u.frame(vec![]);
+    let base = json!({"credit": "Us", "layers": [{"name": "major", "paths": [[0, 3000, 9000, 0]]}]});
+    let area = json!({"west": 20.0, "south": 10.0, "east": 20.1, "north": 10.06});
+    u.app.session.execute("board.map", &json!({"places": [], "area": area, "base": base})).unwrap();
+    u.frame(vec![]);
+    let shapes = flat(&u.frame_output(vec![]).shapes);
+    assert!(has_text(&shapes, "Edit places") && !has_text(&shapes, "Change area"));
+    u.app.ui.host_offers = vec![crate::HostOffer::StreetMap];
+    u.frame(vec![]);
+    let shapes = flat(&u.frame_output(vec![]).shapes);
+    let at = crate::live_tests::text_center(&shapes, "Change area");
+    for pressed in [true, false] {
+        u.frame(vec![
+            Event::PointerMoved(at),
+            Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE },
+        ]);
+    }
+    assert_eq!(u.app.ui.host_pick, Some(crate::HostOffer::StreetMap));
+}

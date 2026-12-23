@@ -636,6 +636,7 @@ pub use panels::variable_ui;
 pub use panels::vector_panel;
 pub use panels::versions;
 use widgets::board_charts;
+pub use widgets::board_charts::HostOffer;
 use widgets::board_picker;
 use widgets::board_themes;
 pub use widgets::colorpicker;
@@ -868,6 +869,10 @@ pub struct UiState {
     pub dark: bool,
     pub follow_system: bool,
     pub tool_flyout: Option<&'static str>,
+    /// What the page hosting the app places on boards itself; none without such a host.
+    pub host_offers: Vec<HostOffer>,
+    /// One of them was chosen: for the shell to ask the host.
+    pub host_pick: Option<HostOffer>,
     /// On a board: the Design panel is shown (boards hide it until asked for).
     pub board_panel: bool,
     /// The selected document's Markdown field takes the keyboard when it next shows (a document
@@ -1124,6 +1129,8 @@ impl Default for UiState {
             font_checks: Vec::new(),
             missing_fonts: None,
             sampled_color: None,
+            host_offers: Vec::new(),
+            host_pick: None,
             chart_data: None,
             diagram_text: None,
             check_designs: None,
