@@ -35,6 +35,7 @@ pub(crate) use find::{replace_picked, search, step_to};
 use menu_input::menu_input_dialog;
 pub use menu_input::{MenuInput, SIMPLIFY_DEFAULT, simplify_tolerance};
 pub mod branch_ui;
+pub mod chart_data;
 pub mod check_designs;
 pub mod credits;
 pub mod import_report;
@@ -211,6 +212,10 @@ pub fn keys(app: &mut FigApp, ctx: &Context) {
     if !open(&app.ui) || !ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
         return;
     }
+    if app.ui.chart_data.is_some() && app.ui.menu_input.is_none() {
+        crate::chart_data::close(app);
+        return;
+    }
     let u = &mut app.ui;
     if u.menu_input.take().is_some()
         || u.color_profile.take().is_some()
@@ -237,6 +242,7 @@ pub(crate) fn open(u: &crate::UiState) -> bool {
     u.color_profile.is_some()
         || u.menu_input.is_some()
         || u.find.is_some()
+        || u.chart_data.is_some()
         || u.batch_rename.is_some()
         || u.import_report.is_some()
         || !u.fig_import_retries.is_empty()
@@ -259,6 +265,7 @@ pub fn show(app: &mut FigApp, ctx: &Context) {
     crate::import_report::show(app, ctx);
     crate::missing_fonts::show(app, ctx);
     crate::sampled_color::show(app, ctx);
+    crate::chart_data::show(app, ctx);
     crate::check_designs::show(app, ctx);
     let t = Tokens::get(ctx);
     if app.ui.about {

@@ -39,6 +39,7 @@ mod sticker;
 mod tape;
 mod tools;
 
+pub(crate) use code::coord;
 pub use code::is_code_text;
 pub(crate) use code::{make_code_block, settle_code};
 pub(crate) use connectors::end_handle_at;
@@ -781,7 +782,7 @@ pub(crate) fn author(s: &Session) -> String {
 }
 
 /// The parent a command places into, and that parent's page-to-local transform.
-fn parent_of(cmd: &str, s: &Session, p: &Value) -> Result<NodeId> {
+pub(crate) fn parent_of(cmd: &str, s: &Session, p: &Value) -> Result<NodeId> {
     let page = s.page()?;
     let parent = opt_id(cmd, p, "parent")?.unwrap_or(page);
     let doc = s.doc()?;

@@ -4,7 +4,7 @@
 
 use egui::{Color32, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use figcraft_doc::{
-    BOARD_COLORS, BoardItem, BoardShape, CodeLanguage, NodeId, NodeKind, Routing, StackLayout, Stamp, Sticker, StrokeCap, TapePattern,
+    BOARD_COLORS, BoardItem, BoardShape, ChartKind, CodeLanguage, NodeId, NodeKind, Routing, StackLayout, Stamp, Sticker, StrokeCap, TapePattern,
 };
 use figcraft_engine::ToolId;
 use figcraft_engine::board::{BoardTool, MindSides, STICKY_SIZES, TEXT_SIZES};
@@ -211,6 +211,8 @@ struct Has {
     code: Option<CodeLanguage>,
     /// One link card selected: the bar offers to open its page.
     link: Option<NodeId>,
+    /// One chart selected, and its kind: the bar ends in the kind menu and Edit data.
+    chart: Option<(NodeId, ChartKind)>,
     /// One layer with an image fill selected: the bar offers to crop it (`image.crop`).
     crop: Option<NodeId>,
     /// The sides the first selected mind map node's map grows on: the bar ends in the layout menu.
@@ -282,6 +284,13 @@ fn has(app: &FigApp) -> Option<Has> {
                 h.mind = h.mind.or_else(|| figcraft_engine::board::mind_sides(&ds.doc, n.id));
             }
             Some(BoardItem::Label { .. }) => h.text = true,
+            Some(BoardItem::Chart(c)) => {
+                // Its first series' colour.
+                h.color = true;
+                if ds.selection.len() == 1 {
+                    h.chart = Some((n.id, c.kind));
+                }
+            }
             Some(BoardItem::Table) => {
                 h.table = true;
                 h.color = true;
@@ -370,6 +379,9 @@ impl Has {
         if self.link.is_some() || self.crop.is_some() {
             w += OPEN_W;
         }
+        if self.chart.is_some() {
+            w += crate::board_charts::CHART_PART_W;
+        }
         if self.mind.is_some() {
             w += MIND_W + PART_END;
         }
@@ -401,6 +413,10 @@ pub fn show(app: &mut FigApp, ctx: &egui::Context) {
         return;
     }
     let Some(h) = has(app) else { return };
+    // A chart's data window has its settings too, and the bar would lie across it.
+    if h.chart.is_some_and(|(id, _)| app.ui.chart_data.as_ref().is_some_and(|d| d.id == id)) {
+        return;
+    }
     let Some(b) = app.session.ds().ok().and_then(|ds| ds.doc.bounds_of(&ds.selection)) else { return };
     let mut sel = Rect::from_two_pos(app.to_screen(b.x0, b.y0), app.to_screen(b.x1, b.y1));
     // Clear of the "+" handles above and below a sticky or shape.
@@ -420,7 +436,7 @@ pub fn show(app: &mut FigApp, ctx: &egui::Context) {
         let mut x = rect.min.x + 8.0;
         if h.color {
             let lines = h.connector.as_ref().filter(|_| h.only_lines).map(|l| l.ids.as_slice());
-            x = color_part(app, ui, x, cy, &t, lines);
+            x = color_part(app, ui, x, cy, &t, (lines, h.chart.is_some()));
         }
         if let Some(shape) = h.shape {
             x = shape_part(app, ui, shape, pos2(x, cy), &t);
@@ -448,6 +464,9 @@ pub fn show(app: &mut FigApp, ctx: &egui::Context) {
         if let Some(line) = &h.connector {
             line_part(app, ui, line, pos2(x, cy), &t);
         }
+        if let Some(chart) = h.chart {
+            crate::board_charts::chart_part(app, ui, chart, pos2(x, cy), &t);
+        }
         if let Some(id) = h.link {
             button_part(app, ui, ("bb_open_link", tr("Open link")), ("board.openLink", json!({"id": id})), pos2(x, cy), &t);
         }
@@ -470,9 +489,11 @@ pub(crate) fn bar(ui: &mut Ui, size: egui::Vec2, t: &Tokens) -> Rect {
 
 /// The board colours from `x` (`board.setColor`), and for connectors `lines` any colour in the
 /// colour picker; where the next part starts.
-fn color_part(app: &mut FigApp, ui: &mut Ui, mut x: f32, cy: f32, t: &Tokens, lines: Option<&[NodeId]>) -> f32 {
+fn color_part(app: &mut FigApp, ui: &mut Ui, mut x: f32, cy: f32, t: &Tokens, (lines, chart): (Option<&[NodeId]>, bool)) -> f32 {
     let swatches = figcraft_engine::board_theme::swatches(&app.session);
-    for (i, ((name, plain), c)) in BOARD_COLORS.iter().zip(&swatches).enumerate() {
+    // A chart shows its own, stronger colours, which go by the same names.
+    let shown = if chart { figcraft_engine::board_chart::swatches(&app.session) } else { swatches };
+    for (i, (((name, plain), c), shown)) in BOARD_COLORS.iter().zip(&swatches).zip(shown).enumerate() {
         let r = Rect::from_center_size(pos2(x + SWATCH / 2.0, cy), vec2(SWATCH, SWATCH));
         let label = tr(swatch_label(i, name, plain == c));
         let resp = ui.interact(r, ui.scope_id().with(("bb_color", i)), Sense::click()).on_hover_text(label);
@@ -480,7 +501,7 @@ fn color_part(app: &mut FigApp, ui: &mut Ui, mut x: f32, cy: f32, t: &Tokens, li
         if resp.hovered() {
             ui.painter().rect_filled(r.expand(2.0), CornerRadius::same(6), t.hover);
         }
-        paint_choice(ui.painter(), r, &Mark::Color(*c), t.icon);
+        paint_choice(ui.painter(), r, &Mark::Color(shown), t.icon);
         if resp.clicked() {
             let cell = figcraft_engine::board_table::active_cell(&app.session);
             app.run("board.setColor", cell.map_or(json!({"color": name}), |c| json!({"ids": [c], "color": name})));

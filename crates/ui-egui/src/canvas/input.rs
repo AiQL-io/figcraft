@@ -449,6 +449,8 @@ pub(super) fn input(app: &mut FigApp, ui: &mut Ui, resp: &egui::Response) -> boo
         if let Err(e) = app.session.pointer(&ev) {
             app.toast(e.to_string());
         }
+        // What it opens (a chart's data) opens now, not with the pointer's next move.
+        app.handle_ui_requests();
         app.canvas.dragging = false;
         return true;
     }

@@ -145,6 +145,7 @@ fn registry() -> &'static Registry {
         list.extend(facilitate::specs());
         list.extend(crate::board_grid::specs());
         list.extend(crate::timer_music::specs());
+        list.extend(crate::board_chart::specs());
         list.extend(crate::board_table::specs());
         list.extend(crate::board_templates::specs());
         list.extend(crate::board_theme::specs());
