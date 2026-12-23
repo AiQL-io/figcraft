@@ -47,7 +47,7 @@
 //!   connected, with its checks.
 //! - `figcraft:linkPreview` (to the host): `{ url }`, when a card opens on a board link to a web
 //!   page. A host that knows what the page is answers through `window.figcraft` with the command
-//!   `board.elementLinkAbout` (`{ url, title?, text?, site?, failed? }`); the editor never reads
+//!   `board.elementLinkAbout` (`{ url, title?, text?, site?, icon?, picture?, failed? }`); the editor never reads
 //!   the address itself. Without an answer the card shows the address alone.
 //! - `figcraft:pick` (to the host): `{ what }`, one of the things the host says it places on
 //!   boards itself ([`crate::query::offers`], `?offers=chart,streetMap`), chosen in the board

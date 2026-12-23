@@ -43,14 +43,17 @@ const GROW: f32 = 0.16;
 const GLIDE: std::ops::RangeInclusive<f64> = 0.35..=0.8;
 /// How long what a link went to stays ringed.
 const RING: f64 = 1.8;
-const CARD_W: f32 = 264.0;
+const CARD_W: f32 = 300.0;
 const PICTURE_H: f32 = 120.0;
 const EDITOR_W: f32 = 300.0;
 /// A picture of more layers than this would hold the page up.
 const MOST_LAYERS: usize = 400;
-/// The rows a search shows, and the pages whose words are kept.
+/// The rows a search shows, and the pages whose words and pictures are kept.
 const ROWS: usize = 40;
-const KEPT: usize = 100;
+const KEPT: usize = 40;
+/// The most pixels a side of a page's icon and of its picture.
+const ICON_SIDE: u32 = 256;
+const PICTURE_SIDE: u32 = 1200;
 
 #[derive(Default)]
 pub struct LinkUi {
@@ -125,6 +128,47 @@ struct About {
     title: String,
     text: String,
     site: String,
+    icon: Option<Shown>,
+    picture: Option<Shown>,
+}
+
+/// A picture a page came with: read, then on the graphics card once a card shows it.
+#[derive(Clone)]
+enum Shown {
+    Read(std::sync::Arc<egui::ColorImage>),
+    Ready(egui::TextureHandle),
+}
+
+impl std::fmt::Debug for Shown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Shown")
+    }
+}
+
+impl Shown {
+    /// The PNG or JPEG in `base64`, at most `side` pixels a side: another site's, so anything else is
+    /// no picture.
+    fn read(base64: &str, side: u32) -> Option<Self> {
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD.decode(base64).ok()?;
+        let mut reader = image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format().ok()?;
+        if !matches!(reader.format(), Some(image::ImageFormat::Png | image::ImageFormat::Jpeg)) {
+            return None;
+        }
+        let mut limits = image::Limits::default();
+        (limits.max_image_width, limits.max_image_height, limits.max_alloc) = (Some(side), Some(side), Some(16 * 1024 * 1024));
+        reader.limits(limits);
+        let rgba = reader.decode().ok()?.to_rgba8();
+        let size = [usize::try_from(rgba.width()).ok()?, usize::try_from(rgba.height()).ok()?];
+        (size[0] > 0 && size[1] > 0).then(|| Self::Read(std::sync::Arc::new(egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw()))))
+    }
+
+    fn load(&mut self, ctx: &egui::Context) {
+        if let Self::Read(image) = self {
+            let image = egui::ImageData::Color(std::sync::Arc::clone(image));
+            *self = Self::Ready(ctx.load_texture("element_link_page", image, egui::TextureOptions::LINEAR));
+        }
+    }
 }
 
 impl LinkUi {
@@ -157,7 +201,9 @@ pub fn request(app: &mut FigApp, kind: &str, data: &Value) {
         }
         ("board.elementLinkAbout", _) => {
             let said = |key: &str| data[key].as_str().unwrap_or_default().to_string();
-            let about = About { title: said("title"), text: said("text"), site: said("site") };
+            let shown = |key: &str, side: u32| Shown::read(data[key].as_str().unwrap_or_default(), side);
+            let (icon, picture) = (shown("icon", ICON_SIDE), shown("picture", PICTURE_SIDE));
+            let about = About { title: said("title"), text: said("text"), site: said("site"), icon, picture };
             // Only what was asked for.
             if let Some(kept) = ui.abouts.get_mut(data["url"].as_str().unwrap_or_default()) {
                 *kept = Some(about);
@@ -483,7 +529,7 @@ fn card(app: &mut FigApp, ctx: &egui::Context) {
     let t = Tokens::get(ctx);
     let edits = editable(app);
     let about = match &link.to {
-        LinkTo::Url(url) => about(app, url),
+        LinkTo::Url(url) => about(app, ctx, url),
         _ => None,
     };
     let to = app.session.doc().ok().and_then(|d| el::target(d, &link));
@@ -557,8 +603,21 @@ fn outside(ui: &mut Ui, url: &str, about: Option<&Option<About>>, t: &Tokens) {
     let host = link_host(url);
     match about {
         Some(Some(a)) => {
-            if !a.site.is_empty() && !a.site.eq_ignore_ascii_case(host) {
-                said(ui, &a.site, regular(11.0), t.text_secondary);
+            if let Some(Shown::Ready(picture)) = &a.picture {
+                cover(ui, picture);
+            }
+            let site = if a.site.is_empty() { host } else { &a.site };
+            match &a.icon {
+                Some(Shown::Ready(icon)) => {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        // Drawn for a browser's light tab: a dark one would be lost on a dark card.
+                        ui.add(egui::Image::new((icon.id(), vec2(16.0, 16.0))).bg_fill(Color32::WHITE).corner_radius(CornerRadius::same(3)));
+                        said(ui, site, regular(11.0), t.text_secondary);
+                    });
+                }
+                _ if site != host || !a.title.is_empty() => said(ui, site, regular(11.0), t.text_secondary),
+                _ => {}
             }
             said(ui, if a.title.is_empty() { host } else { &a.title }, semibold(13.0), t.text);
             if !a.text.is_empty() {
@@ -575,6 +634,24 @@ fn outside(ui: &mut Ui, url: &str, about: Option<&Option<About>>, t: &Tokens) {
     let width = ui.available_width();
     let short = elide_font(ui, url, width, regular(11.0));
     ui.add(egui::Label::new(egui::RichText::new(short).font(regular(11.0)).color(t.text_tertiary)).selectable(false)).on_hover_text(url);
+}
+
+/// A page's picture over the width of the card, in the shape most sites give theirs: a little is
+/// cut off one of nearly that shape, any other is shown whole.
+fn cover(ui: &mut Ui, picture: &egui::TextureHandle) {
+    let width = ui.available_width();
+    let (r, _) = ui.allocate_exact_size(vec2(width, (width / 1.91).round()), Sense::hover());
+    let size = picture.size_vec2();
+    let corners = CornerRadius::same(6);
+    let (wide, high) = (size.x / r.width(), size.y / r.height());
+    if wide.max(high) > 1.4 * wide.min(high) {
+        ui.painter().rect_filled(r, corners, Color32::WHITE);
+        let whole = Rect::from_center_size(r.center(), size / wide.max(high));
+        egui::Image::new((picture.id(), size)).corner_radius(corners).paint_at(ui, whole);
+        return;
+    }
+    let uv = Rect::from_center_size(pos2(0.5, 0.5), r.size() * wide.min(high) / size);
+    egui::Image::new((picture.id(), size)).uv(uv).corner_radius(corners).paint_at(ui, r);
 }
 
 /// What an element or a page of this board is: a picture of it, its name and its page.
@@ -623,8 +700,13 @@ fn picture(app: &FigApp, ctx: &egui::Context, card: &mut Card, to: NodeId) {
 }
 
 /// What the page at `url` says of itself; the host is asked the first time. `None`: no host to ask.
-fn about(app: &mut FigApp, url: &str) -> Option<Option<About>> {
-    if let Some(known) = app.ui.links.abouts.get(url) {
+fn about(app: &mut FigApp, ctx: &egui::Context, url: &str) -> Option<Option<About>> {
+    if let Some(known) = app.ui.links.abouts.get_mut(url) {
+        if let Some(a) = known {
+            for shown in [&mut a.icon, &mut a.picture].into_iter().flatten() {
+                shown.load(ctx);
+            }
+        }
         return Some(known.clone());
     }
     if url.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("mailto:")) || !app.services.link_preview(url) {
