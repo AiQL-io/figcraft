@@ -396,8 +396,7 @@ fn editor(ui: &mut Ui, d: &mut ChartData, now: &Chart, place: &Place, t: &Tokens
         .font(if at.0 == 0 { semibold(11.0) } else { regular(11.0) })
         .text_color(if misread(now.kind, at, d.table.cell(at)) { t.warning } else { t.text })
         .hint_text(hint(now.kind, at))
-        .vertical_align(egui::Align::Center)
-        .horizontal_align(align)
+        .align(egui::Align2([align, egui::Align::Center]))
         .desired_width(inner.width());
     let resp = child.put(inner, edit);
     // The field set its own filter, which lets Tab go.
