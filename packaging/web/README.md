@@ -183,7 +183,7 @@ unsaved changes. Two opt-in transports carry the same messages:
 | `figcraft:failed` | app → page | `error`, and `id` for a save the page didn't confirm in time: the app couldn't start (no WebGPU or WebGL2, for example), or that save counts as not stored |
 | `figcraft:publish` | page → app | `name` (optional): publish the open file to the server the page names in `<meta name="figcraft-server">` (below) |
 | `figcraft:published` | app → page | `file`, `name`, `edit`, `view` once the server has the file (its id, its name there, and the links to edit and to view it), or `error` |
-| `figcraft:linkPreview` | app → page | `url`: a card opened on a board link to a web page. Answer, if you know what the page is, with the command `board.elementLinkAbout` (`{ url, title?, text?, site? }`) through `window.figcraft.execute`; the editor never reads the address itself |
+| `figcraft:linkPreview` | app → page | `url`: a card opened on a board link to a web page. Answer, if you know what the page is, with the command `board.elementLinkAbout` (`{ url, title?, text?, site?, icon?, picture? }`, the last two a PNG or JPEG in base64; it may be sent again as more is known) through `window.figcraft.execute`; the editor never reads the address itself |
 | `figcraft:pick` | app → page | `what`: the user chose something the page offers for boards (`chart`, `streetMap`; below) |
 
 Files reach the page through the app's download service, the path this web build saves by: Save As

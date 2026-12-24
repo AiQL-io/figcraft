@@ -311,3 +311,53 @@ fn a_dot_grows_under_the_pointer_and_shrinks_again_little_by_little() {
     rest(&mut u);
     assert_eq!(size(&mut u, at), small);
 }
+
+/// A page the editor is in, which can say what an address is.
+struct Host;
+
+impl crate::services::Services for Host {
+    fn link_preview(&mut self, _url: &str) -> bool {
+        true
+    }
+}
+
+fn png(w: u32, h: u32) -> String {
+    use base64::Engine as _;
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(w, h, image::Rgba([200, 30, 30, 255])).write_to(&mut out, image::ImageFormat::Png).unwrap();
+    base64::engine::general_purpose::STANDARD.encode(out.into_inner())
+}
+
+#[test]
+fn the_card_shows_what_the_page_says_and_its_pictures() {
+    let (mut u, a, _) = board(Some(URL));
+    u.app.services = Box::new(Host);
+    let at = circle(&u, a);
+    click(&mut u, at);
+    rest(&mut u);
+    assert!(shows(&mut u, "example.com") && shows(&mut u, "Loading preview…"));
+    // Another app's texture than the text's: a picture.
+    let pictures = |u: &mut Ui| {
+        let drawn = flat(&u.frame_output(vec![]).shapes);
+        drawn
+            .iter()
+            .filter(|s| matches!(s, egui::Shape::Rect(r) if r.brush.as_ref().is_some_and(|b| b.fill_texture_id != egui::TextureId::default())))
+            .count()
+    };
+    assert_eq!(pictures(&mut u), 0);
+    let say = |u: &mut Ui, icon: &str, picture: &str| {
+        let about = json!({"url": URL, "title": "The plan", "text": "What we ship", "site": "Example", "icon": icon, "picture": picture});
+        u.app.run("board.elementLinkAbout", about);
+        u.app.handle_ui_requests();
+        rest(u);
+    };
+    say(&mut u, "", "");
+    assert!(shows(&mut u, "The plan") && shows(&mut u, "What we ship") && shows(&mut u, "Example") && shows(&mut u, URL));
+    assert_eq!(pictures(&mut u), 0);
+    say(&mut u, &png(32, 32), &png(600, 315));
+    assert_eq!(pictures(&mut u), 2);
+    // What is no picture, or is far too large a one, is left out and the words stay.
+    say(&mut u, "bm90IGEgcGljdHVyZQ==", &png(3000, 10));
+    assert_eq!(pictures(&mut u), 0);
+    assert!(shows(&mut u, "The plan"));
+}

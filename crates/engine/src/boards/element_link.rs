@@ -72,7 +72,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "board.elementLinkAbout",
             "Link preview",
-            "{url, title?, text?, site?, failed?} → {}  what the page at `url` says of itself, for the preview the host was asked for; not kept in the file",
+            "{url, title?, text?, site?, icon? (its small picture: a PNG or JPEG in base64), picture? (its large one, the same), failed?} → {}  what the page at `url` says of itself, for the preview the host was asked for; not kept in the file; said again, it replaces what was said",
             false,
             about_cmd
         ),
@@ -118,6 +118,9 @@ pub struct Spot {
 
 /// How far a circle's middle is pushed off its element, in its radii: clear of the handles there.
 const CLEAR: f64 = 2.3;
+
+/// The longest picture a page is shown with, in base64.
+const MOST_PICTURE: usize = 1024 * 1024;
 
 /// How near a line of text a circle is on it, in page units: its own radius and a little.
 const TEXT_GAP: f64 = 8.0;
@@ -477,6 +480,12 @@ fn about_cmd(s: &mut Session, p: &Value) -> Result<Value> {
         plain.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(most).collect::<String>()
     };
     let failed = crate::params::boolean(p, "failed").unwrap_or(false);
-    s.request_ui(cmd, json!({"url": url, "title": line("title", 200), "text": line("text", 300), "site": line("site", 80), "failed": failed}));
+    // Too large for a card: left out.
+    let image = |key: &str| string(p, key).filter(|b| b.len() <= MOST_PICTURE).unwrap_or_default();
+    let (icon, picture) = (image("icon"), image("picture"));
+    s.request_ui(
+        cmd,
+        json!({"url": url, "title": line("title", 200), "text": line("text", 300), "site": line("site", 80), "icon": icon, "picture": picture, "failed": failed}),
+    );
     Ok(json!({}))
 }

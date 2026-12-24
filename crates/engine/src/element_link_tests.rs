@@ -302,4 +302,8 @@ fn what_a_page_says_of_itself_is_made_plain() {
     assert_eq!(said["title"], json!("A title here"));
     assert!(said["site"].as_str().unwrap().len() < 100);
     assert!(s.execute("board.elementLinkAbout", &json!({"url": "javascript:x", "title": "A"})).is_err());
+    // A picture too large for a card is left out.
+    s.execute("board.elementLinkAbout", &json!({"url": URL, "icon": "AAAA", "picture": "A".repeat(2 * 1024 * 1024)})).unwrap();
+    let said = s.ui_requests.pop().unwrap().data;
+    assert_eq!((said["icon"].as_str(), said["picture"].as_str()), (Some("AAAA"), Some("")));
 }
